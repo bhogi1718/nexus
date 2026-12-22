@@ -116,7 +116,7 @@ export class Message {
 
   static async markAsRead(messageId, userId) {
     const doc = await MessageModel.findOneAndUpdate(
-      { messageId, sender: { $ne: userId }, 'readBy.user': { $ne: userId } },
+      { messageId, sender: { $ne: userId }, deletedFor: { $ne: userId }, 'readBy.user': { $ne: userId } },
       {
         $push: { readBy: { user: userId, readAt: new Date().toISOString() } },
         $addToSet: { deliveredTo: userId },
@@ -134,7 +134,9 @@ export class Message {
    */
   static async markDelivered(messageIds, userId, allowedConversationIds) {
     if (!messageIds?.length) return [];
-    const query = { messageId: { $in: messageIds }, sender: { $ne: userId }, deliveredTo: { $ne: userId } };
+    // Hidden messages (deleted, or sent by someone this person blocked) are never
+    // reported as delivered.
+    const query = { messageId: { $in: messageIds }, sender: { $ne: userId }, deletedFor: { $ne: userId }, deliveredTo: { $ne: userId } };
     // Restrict to conversations the user belongs to, so nobody can stamp
     // themselves onto messages in conversations they aren't part of.
     if (allowedConversationIds) query.conversationId = { $in: [...allowedConversationIds] };
@@ -154,7 +156,7 @@ export class Message {
   static async findUndelivered(conversationIds, userId) {
     if (!conversationIds?.length) return [];
     const docs = await MessageModel.find(
-      { conversationId: { $in: conversationIds }, sender: { $ne: userId }, deliveredTo: { $ne: userId } },
+      { conversationId: { $in: conversationIds }, sender: { $ne: userId }, deletedFor: { $ne: userId }, deliveredTo: { $ne: userId } },
       { messageId: 1 }
     );
     return docs.map(d => d.messageId);
@@ -166,7 +168,7 @@ export class Message {
    */
   static async markConversationRead(conversationId, userId) {
     const unread = await MessageModel.find(
-      { conversationId, sender: { $ne: userId }, 'readBy.user': { $ne: userId } },
+      { conversationId, sender: { $ne: userId }, deletedFor: { $ne: userId }, 'readBy.user': { $ne: userId } },
       { messageId: 1, conversationId: 1, sender: 1 }
     );
     if (!unread.length) return [];

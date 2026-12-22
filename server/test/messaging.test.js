@@ -91,3 +91,24 @@ test('disappearing messages get an expiry and vanish once past it', async () => 
   const list = await server.request(bob, 'GET', '/chat/conversations');
   assert.equal(list.body.conversations[0].unreadCount, 0);
 });
+
+test('a blocked person can send, but nothing reaches the blocker', async () => {
+  const { alice, bob, conversationId } = await server.pair('Ned', 'Ora');
+  const a = await server.connect(alice);
+  const b = await server.connect(bob);
+  assert.equal((await server.request(bob, 'PUT', `/chat/blocks/${alice.id}`)).status, 200);
+
+  const ack = await server.emit(a, 'message:send', { conversationId, content: 'hello?' });
+  assert.equal(ack.success, true);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(b.inbox.filter(e => e.event.startsWith('conversation:notify')).length, 0);
+  const history = await server.request(bob, 'GET', `/chat/conversation/${conversationId}/messages`);
+  assert.equal(history.body.messages.length, 0);
+
+  const refused = await server.emit(b, 'message:send', { conversationId, content: 'no' });
+  assert.equal(refused.success, false);
+
+  await server.request(bob, 'DELETE', `/chat/blocks/${alice.id}`);
+  const after = await server.emit(a, 'message:send', { conversationId, content: 'again' });
+  await server.next(b, 'conversation:notify', m => m._id === after.messageId);
+});

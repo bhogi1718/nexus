@@ -7,6 +7,7 @@ import { addConnection, removeConnection, emitToUser } from './socketRegistry.js
 import { lastSeenEnabled } from './privacy.js';
 import { notifyDelivered, readConversation } from './receipts.js';
 import { expiryFor } from './expiry.js';
+import { blockingFor, blockedEitherWay } from './blocking.js';
 
 // --- rate limiting -----------------------------------------------------------
 
@@ -44,7 +45,8 @@ const audienceFor = async (userId) => {
   const ids = new Set(contactOf);
   for (const c of conversations) c.participants.forEach(p => ids.add(p));
   ids.delete(userId);
-  return [...ids];
+  const users = await User.findManyByIds([userId, ...ids]);
+  return [...ids].filter(id => !blockedEitherWay(users.get(userId), users.get(id)));
 };
 
 const broadcastPresence = async (userId, event, payload) => {
@@ -200,6 +202,12 @@ export const registerRealtime = (io) => {
         }
 
         const conversation = await Conversation.findById(conversationId);
+        const blocking = await blockingFor(conversation, userId);
+        if (blocking.refuse) {
+          reply({ success: false, error: 'Unblock this contact to send them a message' });
+          return;
+        }
+
         // A stored file must belong to this conversation's folder, or a client
         // could point a message at (and later delete) another chat's file.
         const claimedKey = data.storageKey || data.s3Key;
@@ -225,12 +233,13 @@ export const registerRealtime = (io) => {
           content: sanitizeMessage(content),
           isControl,
           expiresAt: expiryFor(conversation),
+          ...(blocking.hiddenFrom && { deletedFor: [blocking.hiddenFrom] }),
           ...attachment,
         });
 
         // A new message brings a deleted chat back for everyone, as in WhatsApp;
         // the deleted history stays hidden because those messages carry deletedFor.
-        if (!isControl) {
+        if (!isControl && !blocking.hiddenFrom) {
           await Conversation.update(conversationId, {
             lastMessage: message.messageId,
             lastMessageAt: message.createdAt,
@@ -243,6 +252,10 @@ export const registerRealtime = (io) => {
 
         reply({ success: true, messageId: message.messageId, createdAt: message.createdAt, expiresAt: message.expiresAt || null });
 
+        if (blocking.hiddenFrom) {
+          emitToUser(userId, 'conversation:notify', wire);
+          return;
+        }
         io.to(`conversation:${conversationId}`).emit('message:receive', wire);
         // Every participant's personal room, the sender included, so their other
         // tabs and the conversation list stay in sync.
@@ -284,6 +297,8 @@ export const registerRealtime = (io) => {
     const relayTyping = (event) => async (conversationId) => {
       if (isRateLimited(userId, event, 120, 60000)) return;
       if (!(await isMember(conversationId))) return;
+      const blocking = await blockingFor(await Conversation.findById(conversationId), userId);
+      if (blocking.refuse || blocking.hiddenFrom) return;
       socket.to(`conversation:${conversationId}`).emit(event, { userId, conversationId });
     };
     socket.on('typing:start', relayTyping('typing:start'));

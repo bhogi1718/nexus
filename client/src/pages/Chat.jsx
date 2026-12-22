@@ -194,6 +194,12 @@ export const Chat = () => {
       onRemoveContact={handleRemoveContact}
       onSetNickname={handleSetNickname}
       onDeleteChat={deleteChat}
+      onBlockChange={(userId, blocked) => setConversations(prev => prev.map(c => ({
+        ...c,
+        participants: c.participants.map(p => (String(p._id) === String(userId)
+          ? { ...p, blocked, ...(blocked && { isOnline: false, lastSeen: null }) }
+          : p)),
+      })))}
       isOpenChat={Boolean(selectedConversationObj?.participants?.some(p => String(p._id) === String(infoUserId)))}
     />
   );

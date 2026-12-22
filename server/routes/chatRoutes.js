@@ -12,6 +12,8 @@ import {
   downloadFile,
   deleteConversation,
   updateConversationSettings,
+  blockUser,
+  unblockUser,
   addContact,
   getContacts,
   removeContact,
@@ -46,6 +48,10 @@ router.get('/search/users', searchUsers);
 
 // Another user's profile (contacts and people you share a chat with)
 router.get('/users/:userId', getUserProfile);
+
+// Blocking
+router.put('/blocks/:userId', blockUser);
+router.delete('/blocks/:userId', unblockUser);
 
 // Contacts
 router.get('/contacts', getContacts);

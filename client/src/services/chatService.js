@@ -33,6 +33,9 @@ export const chatAPI = {
   setContactNickname: (contactId, nickname) =>
     api.put(`/chat/contacts/${seg(contactId)}/nickname`, { nickname }),
 
+  blockUser: (userId) => api.put(`/chat/blocks/${seg(userId)}`),
+  unblockUser: (userId) => api.delete(`/chat/blocks/${seg(userId)}`),
+
   // Files
   uploadMedia: (formData) =>
     api.post('/chat/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),

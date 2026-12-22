@@ -56,6 +56,10 @@ export class User {
     return toPlain(await UserModel.findOne({ userId }));
   }
 
+  static async setBlocked(userId, otherId, blocked) {
+    await UserModel.updateOne({ userId }, { [blocked ? '$addToSet' : '$pull']: { blockedUsers: otherId } });
+  }
+
   static async findByEmail(email) {
     if (!email) return null;
     return toPlain(await UserModel.findOne({ email: email.toLowerCase() }));

@@ -7,6 +7,7 @@ import { visiblePresence, visibleReadBy } from '../services/privacy.js';
 import { notifyRead, readConversation } from '../services/receipts.js';
 import { emitToUser } from '../services/socketRegistry.js';
 import { DISAPPEAR_OPTIONS, expiryFor } from '../services/expiry.js';
+import { blockingFor, blockedEitherWay } from '../services/blocking.js';
 
 // --- formatting --------------------------------------------------------------
 
@@ -20,7 +21,9 @@ const formatUser = (user, viewer) => user ? {
   status: user.status,
   // Public identity key, shown in safety numbers.
   identityKeyDh: user.identityKeyDh || null,
-  ...visiblePresence(user, viewer),
+  ...(blockedEitherWay(viewer, user) ? { isOnline: false, lastSeen: null } : visiblePresence(user, viewer)),
+  // Only the viewer's own block is ever reported.
+  blocked: Boolean(viewer?.blockedUsers?.includes(user.userId)),
 } : null;
 
 const formatSender = (user) => user ? { _id: user.userId, name: user.name, avatar: user.avatar } : null;
@@ -307,7 +310,13 @@ export const sendMessage = async (req, res) => {
       return res.status(404).json({ message: 'Conversation not found' });
     }
 
+    const blocking = await blockingFor(conversation, req.userId);
+    if (blocking.refuse) {
+      return res.status(403).json({ message: 'Unblock this contact to send them a message' });
+    }
+
     const message = await Message.create({
+      ...(blocking.hiddenFrom && { deletedFor: [blocking.hiddenFrom] }),
       conversationId,
       sender: req.userId,
       type: 'text',
@@ -315,15 +324,19 @@ export const sendMessage = async (req, res) => {
       expiresAt: expiryFor(conversation),
     });
 
-    await Conversation.update(conversationId, {
-      lastMessage: message.messageId,
-      lastMessageAt: message.createdAt,
-      deletedFor: [],
-    });
+    if (!blocking.hiddenFrom) {
+      await Conversation.update(conversationId, {
+        lastMessage: message.messageId,
+        lastMessageAt: message.createdAt,
+        deletedFor: [],
+      });
+    }
 
     const usersById = await User.findManyByIds(conversation.participants);
     const formatted = formatMessage(message, req.userId, usersById);
-    conversation.participants.forEach(p => emitToUser(p, 'conversation:notify', formatted));
+    conversation.participants
+      .filter(p => p !== blocking.hiddenFrom)
+      .forEach(p => emitToUser(p, 'conversation:notify', formatted));
 
     res.status(201).json({ message: formatted });
   } catch (error) {
@@ -473,6 +486,21 @@ export const getUserProfile = async (req, res) => {
     sendError(res, error, 'Get user profile error');
   }
 };
+
+const setBlock = (blocked) => async (req, res) => {
+  try {
+    const { userId: otherId } = req.params;
+    if (otherId === req.userId) return res.status(400).json({ message: 'You cannot block yourself' });
+    if (!(await User.findById(otherId))) return res.status(404).json({ message: 'User not found' });
+    await User.setBlocked(req.userId, otherId, blocked);
+    res.status(200).json({ blocked });
+  } catch (error) {
+    sendError(res, error, 'Block user error');
+  }
+};
+
+export const blockUser = setBlock(true);
+export const unblockUser = setBlock(false);
 
 export const addContact = async (req, res) => {
   try {

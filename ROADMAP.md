@@ -33,7 +33,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [ ] Wallpapers
 
 ## Privacy and safety
-- [ ] Block a user
+- [x] Block a user
 - [ ] Two-step verification (PIN on top of the email code)
 - [ ] Hide profile photo / about from non-contacts
 - [ ] Warning for messages from unknown senders

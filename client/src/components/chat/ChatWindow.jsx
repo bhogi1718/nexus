@@ -266,17 +266,27 @@ export const ChatWindow = ({
         )}
       </div>
 
-      <MessageInput
-        value={messageInput}
-        onChange={onMessageInputChange}
-        onSubmit={onSendMessage}
-        fileInputRef={fileInputRef}
-        conversationId={conversation?._id}
-        onUploadSuccess={onUploadSuccess}
-        banner={banner}
-        // Same rule as text: private chats are end-to-end encrypted.
-        encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
-      />
+      {peer?.blocked ? (
+        <button
+          type="button"
+          onClick={() => onOpenInfo?.(peer._id)}
+          className="flex-shrink-0 w-full px-md py-4 border-t border-border bg-surface text-body-md text-content-secondary"
+        >
+          You blocked this contact. Tap to unblock.
+        </button>
+      ) : (
+        <MessageInput
+          value={messageInput}
+          onChange={onMessageInputChange}
+          onSubmit={onSendMessage}
+          fileInputRef={fileInputRef}
+          conversationId={conversation?._id}
+          onUploadSuccess={onUploadSuccess}
+          banner={banner}
+          // Same rule as text: private chats are end-to-end encrypted.
+          encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
+        />
+      )}
     </>
   );
 };

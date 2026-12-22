@@ -28,6 +28,7 @@ export const ContactInfoPanel = ({
   onRemoveContact,
   onSetNickname,
   onDeleteChat,
+  onBlockChange,
   isOpenChat = false,
 }) => {
   const toast = useToast();
@@ -78,6 +79,18 @@ export const ContactInfoPanel = ({
       setProfile(p => ({ ...p, nickname: nickname.trim() || null }));
       setEditingNickname(false);
       toast.success(nickname.trim() ? 'Nickname saved' : 'Nickname removed');
+    }
+  };
+
+  const setBlocked = async (blocked) => {
+    setConfirm(null);
+    try {
+      await (blocked ? chatAPI.blockUser(userId) : chatAPI.unblockUser(userId));
+      setProfile(p => ({ ...p, blocked }));
+      onBlockChange?.(userId, blocked);
+      toast.success(blocked ? `${shownName} blocked` : `${shownName} unblocked`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not update the block');
     }
   };
 
@@ -203,6 +216,12 @@ export const ContactInfoPanel = ({
                 ) : onAddContact ? (
                   <SettingRow icon="person_add" label="Add to contacts" onClick={addContact} />
                 ) : null}
+                <SettingRow
+                  icon="block"
+                  label={person.blocked ? `Unblock ${shownName}` : `Block ${shownName}`}
+                  danger={!person.blocked}
+                  onClick={() => (person.blocked ? setBlocked(false) : setConfirm('block'))}
+                />
                 {onDeleteChat && person.conversationId && (
                   <SettingRow icon="delete" label="Delete chat" danger onClick={() => setConfirm('delete')} />
                 )}
@@ -219,6 +238,15 @@ export const ContactInfoPanel = ({
         title={`Remove ${shownName}?`}
         message="They'll be removed from your contacts. Your chat history with them stays until you delete it."
         confirmLabel="Remove"
+        danger
+      />
+      <ConfirmDialog
+        isOpen={confirm === 'block'}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => setBlocked(true)}
+        title={`Block ${shownName}?`}
+        message="You won't receive their messages or see when they're online. They aren't told."
+        confirmLabel="Block"
         danger
       />
       <ConfirmDialog
