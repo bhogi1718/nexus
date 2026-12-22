@@ -1,0 +1,49 @@
+# Nexus roadmap
+
+Nexus is an open-source, end-to-end encrypted messenger for people. It is not an organisation or business product: no admin consoles, audit logs or business messaging.
+
+The feature list below comes from a survey of what WhatsApp offers (December 2026). WhatsApp's help centre and blog are the primary references; several dated items were only available from third-party round-ups.
+
+Rule for every feature: message content stays end-to-end encrypted. If a feature would let the server read content, it is redesigned or left out.
+
+## Messaging
+- [ ] Reply to a message (quoted)
+- [ ] Emoji reactions
+- [ ] Edit a sent message
+- [ ] Delete for everyone
+- [ ] Forward a message
+- [ ] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
+- [ ] Search inside a chat
+- [ ] Star messages
+- [ ] Voice messages
+- [ ] Polls
+- [ ] View-once photos
+- [ ] Scheduled messages
+- [ ] Share a contact
+- [ ] Share a location
+- [ ] Link previews made on the sender's device
+
+## Chats
+- [ ] Pin chats
+- [ ] Archive chats
+- [ ] Mute notifications
+- [ ] Disappearing messages
+- [ ] Export a chat
+- [ ] Chat lock (PIN on this device)
+- [ ] Wallpapers
+
+## Privacy and safety
+- [ ] Block a user
+- [ ] Two-step verification (PIN on top of the email code)
+- [ ] Hide profile photo / about from non-contacts
+- [ ] Warning for messages from unknown senders
+
+## Larger pieces (each needs a written design first)
+- [ ] Multi-device with encrypted key backup
+- [ ] Group chats with end-to-end encryption
+- [ ] Voice and video calls (WebRTC)
+- [ ] Status / stories
+- [ ] Usernames
+
+## Already in Nexus
+One-to-one encrypted chat, encrypted files, typing indicator, delivery and read ticks, online and last seen, privacy toggles, contacts and nicknames, safety numbers, key-change warnings, drafts, desktop notifications, installable PWA.
