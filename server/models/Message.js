@@ -7,6 +7,10 @@ const messageSchema = new mongoose.Schema({
   sender: { type: String, required: true },
   type: { type: String, default: 'text' },
   content: { type: String, default: null },
+  // A reaction or edit: encrypted like any message, but it changes an earlier
+  // one instead of appearing in the chat, so it isn't unread or previewed.
+  isControl: { type: Boolean, default: false },
+  deleted: { type: Boolean, default: false },
   fileUrl: { type: String, default: null },
   fileName: { type: String, default: null },
   fileSize: { type: Number, default: null },
@@ -75,6 +79,7 @@ export class Message {
       conversationId,
       sender: { $ne: userId },
       deletedFor: { $ne: userId },
+      isControl: { $ne: true },
       'readBy.user': { $ne: userId }
     });
   }

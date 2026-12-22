@@ -72,6 +72,7 @@ export const ConversationListItem = ({
 
   let preview;
   if (!last) preview = 'No messages yet';
+  else if (last.deleted) preview = 'This message was deleted';
   else if (last.undecryptable) preview = 'Encrypted message';
   else if (isMedia) preview = last.fileName || 'Attachment';
   else preview = last.content || '';

@@ -8,7 +8,7 @@ import { io } from 'socket.io-client';
 
 const serverDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export async function startServer(port = 5099) {
+export async function startServer(port = 5099, env = {}) {
   const mongo = await MongoMemoryServer.create();
   const child = spawn(process.execPath, ['index.js'], {
     cwd: serverDir,
@@ -22,6 +22,7 @@ export async function startServer(port = 5099) {
       CLOUDINARY_API_KEY: 'test',
       CLOUDINARY_API_SECRET: 'test',
       CORS_ORIGINS: 'http://localhost:5199',
+      ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

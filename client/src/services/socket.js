@@ -123,13 +123,13 @@ export const leaveConversation = (conversationId) => {
   socket?.emit('conversation:leave', conversationId);
 };
 
-export const sendMessage = (conversationId, content, { clientId, media } = {}) => new Promise((resolve, reject) => {
+export const sendMessage = (conversationId, content, { clientId, media, isControl } = {}) => new Promise((resolve, reject) => {
   if (!socket?.connected) {
     reject(new Error('You are offline. The message will be kept so you can retry.'));
     return;
   }
 
-  const payload = { conversationId, content, clientId };
+  const payload = { conversationId, content, clientId, ...(isControl && { isControl: true }) };
   if (media) {
     // For an encrypted file the server gets placeholders, not the real name or type.
     const meta = media.wire || media;

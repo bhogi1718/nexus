@@ -83,6 +83,7 @@ const toWire = (message, sender, clientId) => {
       : { _id: message.sender, userId: message.sender },
     content: message.content,
     type: message.type,
+    isControl: message.isControl || false,
     createdAt: message.createdAt,
     deliveredTo: message.deliveredTo || [],
     readBy: [],
@@ -181,6 +182,7 @@ export const registerRealtime = (io) => {
         }
 
         const { conversationId, content, fileUrl, fileName, fileSize, type, clientId } = data;
+        const isControl = data.isControl === true && !fileUrl;
         if (!conversationId || typeof content !== 'string' || !content.trim()) {
           reply({ success: false, error: 'Conversation and message content are required' });
           return;
@@ -219,16 +221,19 @@ export const registerRealtime = (io) => {
           sender: userId, // always the authenticated user, never client-supplied
           type: MESSAGE_TYPES.has(type) ? type : 'text',
           content: sanitizeMessage(content),
+          isControl,
           ...attachment,
         });
 
         // A new message brings a deleted chat back for everyone, as in WhatsApp;
         // the deleted history stays hidden because those messages carry deletedFor.
-        await Conversation.update(conversationId, {
-          lastMessage: message.messageId,
-          lastMessageAt: message.createdAt,
-          deletedFor: [],
-        });
+        if (!isControl) {
+          await Conversation.update(conversationId, {
+            lastMessage: message.messageId,
+            lastMessageAt: message.createdAt,
+            deletedFor: [],
+          });
+        }
 
         const sender = await User.findById(userId);
         const wire = toWire(message, sender, typeof clientId === 'string' ? clientId.slice(0, 64) : undefined);

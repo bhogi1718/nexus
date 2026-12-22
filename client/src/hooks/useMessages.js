@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
+import { encodeText, encodeControl, applyControls } from '../utils/payload';
 import chatAPI from '../services/chatService';
 import { encryptFor as encryptForPeer } from '../crypto/sessionManager';
 import {
@@ -36,6 +37,10 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [editing, setEditing] = useState(null);
+  // What's on screen: reactions and edits folded into the messages they change.
+  const visibleMessages = useMemo(() => applyControls(messages), [messages]);
 
   const typingTimeoutRef = useRef(null);
   const isTypingRef = useRef(false);
@@ -61,6 +66,8 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     // loading, the late response is discarded instead of overwriting it.
     selectedConversationRef.current = conversationId;
     setSelectedConversation(conversationId);
+    setReplyingTo(null);
+    setEditing(null);
     setMessageInput(draftsRef.current[conversationId] || '');
     setMessages([]);
     setTypingUsers([]);
@@ -158,7 +165,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
    * bubble moves through sending → sent (one tick) → delivered → read; on
    * failure it stays visible as "Not sent" with a retry.
    */
-  const sendContent = async (plaintext, media = null, existingClientId = null) => {
+  const sendContent = async (plaintext, media = null, existingClientId = null, extras = {}) => {
     const conversationId = selectedConversationRef.current;
     if (!conversationId) return;
     const clientId = existingClientId || newClientId();
@@ -166,7 +173,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     let wireContent;
     try {
       // An encrypted file's message text is its descriptor (key, real name and type).
-      wireContent = await encryptFor(conversationId, media?.descriptor || plaintext);
+      wireContent = await encryptFor(conversationId, media?.descriptor || encodeText(plaintext, extras));
     } catch (err) {
       console.error('Encryption error:', err);
       setError('This message could not be encrypted, so it was not sent.');
@@ -183,6 +190,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
       createdAt: new Date().toISOString(),
       status: 'sending',
       isOptimistic: true,
+      ...extras,
       deliveredTo: [],
       readBy: [],
       ...(media && {
@@ -211,21 +219,89 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     }
   };
 
+  /** Sends a reaction or edit: encrypted like a message, shown on its target. */
+  const sendControl = async (op, target, fields) => {
+    const conversationId = selectedConversationRef.current;
+    if (!conversationId) return false;
+    const clientId = newClientId();
+    const pending = {
+      _id: `temp-${clientId}`,
+      clientId,
+      sender: me,
+      content: '',
+      control: { op, target, ...fields },
+      createdAt: new Date().toISOString(),
+      isOptimistic: true,
+      status: 'sending',
+    };
+    setMessages(prev => [...prev, pending]);
+    try {
+      const wire = await encryptFor(conversationId, encodeControl(op, target, fields));
+      const ack = await sendMessage(conversationId, wire, { clientId, isControl: true });
+      setMessages(prev => confirmSent(prev, clientId, { _id: ack.messageId, createdAt: ack.createdAt }));
+      return true;
+    } catch (err) {
+      setMessages(prev => prev.filter(m => m.clientId !== clientId));
+      setError(err.message || 'That change could not be sent');
+      return false;
+    }
+  };
+
+  const toggleReaction = (message, emoji) => {
+    setContextMenu(null);
+    const mine = message.reactions?.[String(user?.id)];
+    return sendControl('react', message._id, { emoji: mine === emoji ? '' : emoji });
+  };
+
+  const startReply = (message) => {
+    setContextMenu(null);
+    if (editing) cancelEdit();
+    setReplyingTo({
+      id: message._id,
+      from: String(message.sender?._id || message.sender?.id || ''),
+      text: message.fileUrl ? (message.fileName || 'Attachment') : message.content,
+    });
+  };
+
+  // Editing borrows the composer; the half-typed draft comes back afterwards.
+  const startEdit = (message) => {
+    setContextMenu(null);
+    setReplyingTo(null);
+    setEditing({ id: message._id, draft: editing ? editing.draft : messageInput, original: message.content });
+    setMessageInput(message.content);
+  };
+
+  const cancelEdit = () => {
+    setMessageInput(editing?.draft || '');
+    setEditing(null);
+  };
+
   const handleSendMessage = async (e) => {
     e?.preventDefault();
     const conversationId = selectedConversationRef.current;
     if (!messageInput.trim() || !conversationId) return;
 
     const text = messageInput;
+    endTyping(conversationId);
+    if (editing) {
+      const { id, original, draft } = editing;
+      setEditing(null);
+      setMessageInput(draft);
+      if (text !== original) await sendControl('edit', id, { text });
+      return;
+    }
+    const replyTo = replyingTo;
+    setReplyingTo(null);
     setMessageInput('');
     delete draftsRef.current[conversationId];
-    endTyping(conversationId);
-    await sendContent(text);
+    await sendContent(text, null, null, replyTo ? { replyTo } : {});
   };
 
   const retryMessage = async (failedMessage) => {
     setMessages(prev => prev.filter(m => m.clientId !== failedMessage.clientId));
-    await sendContent(failedMessage.content, failedMessage.media || null);
+    const { replyTo, forwarded } = failedMessage;
+    await sendContent(failedMessage.content, failedMessage.media || null, null,
+      { ...(replyTo && { replyTo }), ...(forwarded && { forwarded }) });
   };
 
   // One "typing" event per burst, then "stopped" after a pause — not one per keystroke.
@@ -340,10 +416,31 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     }
   };
 
+  const deleteForEveryone = async () => {
+    const target = contextMenu;
+    if (!target) return;
+    setContextMenu(null);
+    try {
+      await chatAPI.deleteMessageForEveryone(target._id);
+      markDeleted(target._id);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete message');
+    }
+  };
+
+  const markDeleted = (messageId) => setMessages(prev => prev.map(m => (m._id === messageId
+    ? { ...m, deleted: true, content: '', fileUrl: null, fileName: null, replyTo: null, undecryptable: false }
+    : m)));
+
   const handleMessageLongPress = (message) => setContextMenu(message);
 
   return {
     messages, setMessages,
+    visibleMessages,
+    replyingTo, cancelReply: () => setReplyingTo(null), startReply,
+    editing, startEdit, cancelEdit,
+    toggleReaction,
+    deleteForEveryone,
     messageInput, setMessageInput,
     loadingMessages,
     loadingOlder,

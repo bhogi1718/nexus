@@ -15,9 +15,16 @@ const Action = ({ icon, label, onClick, danger = false }) => (
   </button>
 );
 
-export const MessageContextMenu = ({ message, isCurrentUser, onClose, onDelete }) => {
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+export const MessageContextMenu = ({
+  message, isCurrentUser, onClose, onDelete, onDeleteForEveryone, onReply, onEdit, onReact,
+}) => {
   const toast = useToast();
   const canCopy = Boolean(message.content) && !message.undecryptable && !message.fileUrl;
+  // Only a message the server has, and this device can read, can be acted on.
+  const sent = !message.failed && !String(message._id).startsWith('temp-') && !message.deleted;
+  const readable = sent && !message.undecryptable;
 
   const handleCopy = async () => {
     try {
@@ -38,9 +45,27 @@ export const MessageContextMenu = ({ message, isCurrentUser, onClose, onDelete }
           {preview}
         </p>
       )}
+      {readable && (
+        <div className="flex justify-around px-sm py-sm border-b border-border">
+          {QUICK_REACTIONS.map(emoji => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => onReact(message, emoji)}
+              aria-label={`React ${emoji}`}
+              className="w-11 h-11 rounded-full text-2xl hover:bg-surface-sunken active:scale-90 transition-transform"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="divide-y divide-border">
+        {readable && <Action icon="reply" label="Reply" onClick={() => onReply(message)} />}
+        {readable && isCurrentUser && canCopy && <Action icon="edit" label="Edit" onClick={() => onEdit(message)} />}
         {canCopy && <Action icon="content_copy" label="Copy text" onClick={handleCopy} />}
-        {isCurrentUser && <Action icon="delete" label="Delete for me" onClick={onDelete} danger />}
+        <Action icon="delete" label="Delete for me" onClick={onDelete} danger />
+        {sent && isCurrentUser && <Action icon="delete_forever" label="Delete for everyone" onClick={onDeleteForEveryone} danger />}
         <Action icon="close" label="Cancel" onClick={onClose} />
       </div>
     </Modal>

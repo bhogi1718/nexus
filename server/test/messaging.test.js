@@ -31,3 +31,31 @@ test('someone outside the chat cannot read or post to it', async () => {
   const history = await server.request(eve, 'GET', `/chat/conversation/${conversationId}/messages`);
   assert.equal(history.status, 404);
 });
+
+test('reactions and edits are not unread and not the chat preview', async () => {
+  const { alice, bob, conversationId } = await server.pair('Fay', 'Gus');
+  const a = await server.connect(alice);
+  const first = await server.emit(a, 'message:send', { conversationId, content: 'ciphertext-1' });
+  await server.emit(a, 'message:send', { conversationId, content: 'ciphertext-2', isControl: true });
+
+  const { body } = await server.request(bob, 'GET', '/chat/conversations');
+  assert.equal(body.conversations[0].unreadCount, 1);
+  assert.equal(body.conversations[0].lastMessage._id, first.messageId);
+});
+
+test('only the author can delete a message for everyone, and its content goes', async () => {
+  const { alice, bob, conversationId } = await server.pair('Hal', 'Ivy');
+  const a = await server.connect(alice);
+  const b = await server.connect(bob);
+  const { messageId } = await server.emit(a, 'message:send', { conversationId, content: 'oops' });
+
+  const refused = await server.request(bob, 'DELETE', `/chat/message/${messageId}?scope=everyone`);
+  assert.equal(refused.status, 403);
+  const done = await server.request(alice, 'DELETE', `/chat/message/${messageId}?scope=everyone`);
+  assert.equal(done.status, 200);
+  await server.next(b, 'message:deleted', e => e.messageId === messageId);
+
+  const history = await server.request(bob, 'GET', `/chat/conversation/${conversationId}/messages`);
+  assert.equal(history.body.messages[0].deleted, true);
+  assert.equal(history.body.messages[0].content, '');
+});

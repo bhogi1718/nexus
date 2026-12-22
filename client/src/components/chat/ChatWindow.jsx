@@ -33,6 +33,8 @@ export const ChatWindow = ({
   loadingOlder = false,
   onLoadOlder,
   dragDrop, // { isDragging, onDragEnter, onDragLeave, onDragOver, onDrop } — desktop only
+  banner,
+  onReact,
 }) => {
   const messagesContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -94,6 +96,27 @@ export const ChatWindow = ({
   };
 
   const timeline = buildMessageTimeline(messages);
+  const byId = new Map(messages.map(m => [m._id, m]));
+
+  // A quote shows the original as it is now; the copy inside the reply is only
+  // used when the original isn't loaded.
+  const quoteFor = (reply) => {
+    if (!reply) return null;
+    const original = byId.get(reply.id);
+    const from = original ? String(original.sender?._id || original.sender?.id) : reply.from;
+    const sender = conversation?.participants?.find(p => String(p._id) === from);
+    let text = reply.text;
+    if (original?.deleted) text = 'This message was deleted';
+    else if (original) text = original.fileUrl ? (original.fileName || 'Attachment') : original.content;
+    return { name: from === String(user?.id) ? 'You' : displayName(sender || original?.sender), text };
+  };
+
+  const jumpTo = (id) => {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 900 });
+  };
   const isMobile = variant === 'mobile';
   const peer = conversation?.type === 'private'
     ? conversation.participants?.find(p => String(p._id) !== String(user?.id))
@@ -178,6 +201,9 @@ export const ChatWindow = ({
                       onRetry={onRetryMessage}
                       isFirstInGroup={item.isFirstInGroup}
                       isLastInGroup={item.isLastInGroup}
+                      quoted={quoteFor(message.replyTo)}
+                      onJumpTo={jumpTo}
+                      onReact={onReact}
                     />
                   );
                 })}
@@ -206,6 +232,7 @@ export const ChatWindow = ({
         fileInputRef={fileInputRef}
         conversationId={conversation?._id}
         onUploadSuccess={onUploadSuccess}
+        banner={banner}
         // Same rule as text: private chats are end-to-end encrypted.
         encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
       />

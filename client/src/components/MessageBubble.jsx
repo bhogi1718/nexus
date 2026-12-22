@@ -23,6 +23,9 @@ export const MessageBubble = ({
   onRetry,
   isFirstInGroup = true,
   isLastInGroup = true,
+  quoted,
+  onJumpTo,
+  onReact,
 }) => {
   const timerRef = useRef(null);
   const [isPressed, setIsPressed] = useState(false);
@@ -53,8 +56,12 @@ export const MessageBubble = ({
 
   const time = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+  const reactions = Object.values(message.reactions || {});
+  const counts = reactions.reduce((all, emoji) => all.set(emoji, (all.get(emoji) || 0) + 1), new Map());
+
   return (
     <div
+      id={`msg-${message._id}`}
       className={`group flex items-end gap-2 animate-bubble-in
         ${isCurrentUser ? 'justify-end' : 'justify-start'}
         ${isFirstInGroup ? 'mt-3' : 'mt-[3px]'}`}
@@ -88,6 +95,31 @@ export const MessageBubble = ({
           <p className="text-caption font-semibold text-content-secondary mb-0.5">{displayName}</p>
         )}
 
+        {message.forwarded && !message.deleted && (
+          <p className="flex items-center gap-1 text-[11px] italic opacity-70">
+            <Icon name="forward" className="text-[13px]" />
+            Forwarded
+          </p>
+        )}
+
+        {message.replyTo && (
+          <button
+            type="button"
+            onClick={() => onJumpTo?.(message.replyTo.id)}
+            className="block w-full text-left mb-1.5 pl-2 pr-3 py-1 rounded-md border-l-[3px] border-current bg-black/10"
+          >
+            <span className="block text-[11px] font-semibold">{quoted?.name}</span>
+            <span className="block text-caption opacity-80 line-clamp-2">{quoted?.text}</span>
+          </button>
+        )}
+
+        {message.deleted && (
+          <p className="text-body-md italic opacity-70 flex items-center gap-1.5">
+            <Icon name="block" className="text-[16px]" />
+            This message was deleted
+          </p>
+        )}
+
         {message.fileUrl && !lockedFile && <MediaMessage message={message} isCurrentUser={isCurrentUser} />}
 
         {!message.fileUrl && !message.undecryptable && message.content && (
@@ -103,9 +135,28 @@ export const MessageBubble = ({
 
         <span className={`mt-0.5 flex items-center gap-1 text-[11px] tabular-nums
           ${isCurrentUser ? 'justify-end text-content-on-primary/80' : 'text-content-muted'}`}>
+          {message.edited && !message.deleted && <span>Edited</span>}
           {failed ? 'Not sent' : time}
           {status && <MessageStatus status={status} onBubble />}
         </span>
+
+        {counts.size > 0 && !message.deleted && (
+          <div className="flex flex-wrap gap-1 mt-1">
+            {[...counts].map(([emoji, count]) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => onReact?.(message, emoji)}
+                aria-label={`${count} reacted ${emoji}`}
+                aria-pressed={message.reactions?.[String(user?.id)] === emoji}
+                className="px-1.5 h-6 rounded-full bg-surface text-content border border-border text-caption shadow-xs
+                  aria-pressed:border-accent-strong aria-pressed:bg-surface-accent"
+              >
+                {emoji}{count > 1 && ` ${count}`}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {failed && onRetry && (

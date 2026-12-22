@@ -15,6 +15,8 @@ export const chatAPI = {
     api.get(`/chat/conversation/${seg(conversationId)}/messages`, { params: { limit, before } }),
   markAsRead: (messageId) => api.put(`/chat/message/${seg(messageId)}/read`),
   deleteMessage: (messageId) => api.delete(`/chat/message/${seg(messageId)}`),
+  deleteMessageForEveryone: (messageId) =>
+    api.delete(`/chat/message/${seg(messageId)}`, { params: { scope: 'everyone' } }),
   markConversationRead: (conversationId) => api.put(`/chat/conversation/${seg(conversationId)}/read`),
 
   // People

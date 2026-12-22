@@ -7,10 +7,10 @@ The feature list below comes from a survey of what WhatsApp offers (December 202
 Rule for every feature: message content stays end-to-end encrypted. If a feature would let the server read content, it is redesigned or left out.
 
 ## Messaging
-- [ ] Reply to a message (quoted)
-- [ ] Emoji reactions
-- [ ] Edit a sent message
-- [ ] Delete for everyone
+- [x] Reply to a message (quoted)
+- [x] Emoji reactions
+- [x] Edit a sent message
+- [x] Delete for everyone
 - [ ] Forward a message
 - [ ] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
 - [ ] Search inside a chat

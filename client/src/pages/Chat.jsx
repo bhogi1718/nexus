@@ -65,7 +65,12 @@ export const Chat = () => {
   } = useConversations({ user, setConversations, setError, setActiveTab });
 
   const {
-    messages, setMessages,
+    setMessages,
+    visibleMessages: messages,
+    replyingTo, cancelReply, startReply,
+    editing, startEdit, cancelEdit,
+    toggleReaction,
+    deleteForEveryone,
     messageInput,
     loadingMessages,
     loadingOlder,
@@ -174,6 +179,21 @@ export const Chat = () => {
     />
   );
 
+  const composerBanner = () => {
+    if (editing) {
+      return { key: `edit-${editing.id}`, icon: 'edit', title: 'Edit message', text: editing.original, onCancel: cancelEdit };
+    }
+    if (!replyingTo) return null;
+    const mine = replyingTo.from === String(user?.id);
+    return {
+      key: `reply-${replyingTo.id}`,
+      icon: 'reply',
+      title: mine ? 'Replying to yourself' : 'Replying',
+      text: replyingTo.text,
+      onCancel: cancelReply,
+    };
+  };
+
   const chatWindow = (variant) => selectedConversation && (
     <ChatWindow
       variant={variant}
@@ -192,6 +212,8 @@ export const Chat = () => {
       fileInputRef={fileInputRef}
       onUploadSuccess={handleMediaUploadSuccess}
       onOpenInfo={setInfoUserId}
+      banner={composerBanner()}
+      onReact={toggleReaction}
       hasMore={hasMore}
       loadingOlder={loadingOlder}
       onLoadOlder={loadOlder}
@@ -397,6 +419,10 @@ export const Chat = () => {
           isCurrentUser={String(contextMenu.sender?._id || contextMenu.sender?.id) === String(user?.id)}
           onClose={() => setContextMenu(null)}
           onDelete={handleDeleteMessage}
+          onDeleteForEveryone={deleteForEveryone}
+          onReply={startReply}
+          onEdit={startEdit}
+          onReact={toggleReaction}
         />
       )}
     </div>

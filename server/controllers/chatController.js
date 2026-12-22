@@ -30,6 +30,8 @@ const formatMessage = (message, viewerId, usersById) => message ? {
   sender: formatSender(usersById.get(message.sender)) || { _id: message.sender },
   type: message.type,
   content: message.content,
+  isControl: message.isControl || false,
+  deleted: message.deleted || false,
   fileUrl: message.fileUrl,
   fileName: message.fileName,
   fileSize: message.fileSize,
@@ -310,7 +312,29 @@ export const markAsRead = async (req, res) => {
   }
 };
 
-// "Delete for me": hides the message from the requester only.
+// The author removes a message from everyone's chat: the stored ciphertext and
+// any file are destroyed, leaving a "deleted" marker in its place.
+const deleteForEveryone = async (message, conversation, userId, res) => {
+  if (message.sender !== userId) {
+    return res.status(403).json({ message: 'You can only delete your own messages for everyone' });
+  }
+  if (message.storageKey) {
+    try {
+      await deleteFile(message.storageKey, resourceTypeFor(getMimeType(message.fileName || '')));
+    } catch (storageErr) {
+      console.error('Failed to delete stored file:', message.storageKey, storageErr.message);
+    }
+  }
+  await Message.update(message.messageId, {
+    deleted: true, content: '', type: 'deleted',
+    fileUrl: null, fileName: null, fileSize: null, storageKey: null,
+  });
+  const event = { messageId: message.messageId, conversationId: message.conversationId };
+  conversation.participants.forEach(p => emitToUser(p, 'message:deleted', event));
+  return res.status(200).json({ message: 'Message deleted for everyone' });
+};
+
+// "Delete for me" hides the message from the requester only.
 export const deleteMessageForMe = async (req, res) => {
   try {
     const message = await Message.findById(req.params.messageId);
@@ -320,6 +344,10 @@ export const deleteMessageForMe = async (req, res) => {
     const conversation = await Conversation.findById(message.conversationId);
     if (!conversation || !isParticipant(conversation, req.userId)) {
       return res.status(404).json({ message: 'Message not found' });
+    }
+
+    if (req.query.scope === 'everyone') {
+      return await deleteForEveryone(message, conversation, req.userId, res);
     }
 
     const deletedFor = [...new Set([...(message.deletedFor || []), req.userId])];

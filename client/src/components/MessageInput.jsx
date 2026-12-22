@@ -17,6 +17,7 @@ export const MessageInput = React.forwardRef(({
   conversationId,
   onUploadSuccess,
   encryptAttachments = false,
+  banner,
 }, ref) => {
   const textareaRef = useRef(null);
   const formRef = useRef(null);
@@ -36,6 +37,10 @@ export const MessageInput = React.forwardRef(({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`;
   }, [value]);
+
+  useEffect(() => {
+    if (banner) textareaRef.current?.focus();
+  }, [banner?.key]);
 
   // Focus the composer whenever a conversation is opened.
   useEffect(() => {
@@ -86,6 +91,18 @@ export const MessageInput = React.forwardRef(({
       onSubmit={onSubmit}
       className="px-sm md:px-md pt-sm pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pb-md border-t border-border bg-surface/90 backdrop-blur-md flex-shrink-0"
     >
+      {banner && (
+        <div className="max-w-reading mx-auto mb-xs flex items-center gap-sm pl-3 pr-1 py-1 rounded-xl bg-surface-sunken border-l-[3px] border-primary">
+          <Icon name={banner.icon} className="text-[18px] text-content-muted" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-caption font-semibold text-content-secondary">{banner.title}</span>
+            <span className="block text-caption text-content-muted truncate">{banner.text}</span>
+          </span>
+          <IconButton label="Cancel" size="sm" onClick={banner.onCancel}>
+            <Icon name="close" className="text-[18px]" />
+          </IconButton>
+        </div>
+      )}
       <div className="max-w-reading mx-auto flex items-end gap-xs">
         <div className="flex-shrink-0">
           <MediaUploader

@@ -12,6 +12,7 @@ import { confirmSent } from './useMessages';
 const idOf = (value) => String(value?._id || value?.id || value || '');
 
 const previewText = (message) => {
+  if (message.deleted) return 'This message was deleted';
   if (message.fileUrl) return message.fileName || 'Attachment';
   if (message.undecryptable) return 'Encrypted message';
   return message.content || '';
@@ -117,6 +118,19 @@ export const useChatSocket = ({
         }
 
         const dec = await decryptMessageIfNeeded(raw, known, latest.current.user);
+        if (raw.isControl) {
+          // Only an edit of the previewed message changes the list: no badge,
+          // no notification, no reordering.
+          const { control } = dec;
+          if (control?.op !== 'edit') return;
+          setConversations(prev => prev.map(c => (
+            c._id === String(raw.conversation) && c.lastMessage?._id === control.target
+              && idOf(c.lastMessage.sender) === idOf(raw.sender)
+              ? { ...c, lastMessage: { ...c.lastMessage, content: control.text } }
+              : c
+          )));
+          return;
+        }
         const countsAsUnread = !fromMe && !(isOpen && isVisible());
         if (!fromMe) notifyDesktop(dec, known);
 
@@ -145,6 +159,17 @@ export const useChatSocket = ({
             ? { ...c, lastMessage: applyStatus(c.lastMessage, update) }
             : c
         )));
+      }),
+
+      // Someone deleted one of their messages for everyone.
+      subscribe('message:deleted', ({ messageId, conversationId }) => {
+        const blank = { deleted: true, content: '', fileUrl: null, fileName: null, replyTo: null, undecryptable: false };
+        if (String(conversationId) === String(openId())) {
+          setMessages(prev => prev.map(m => (m._id === messageId ? { ...m, ...blank } : m)));
+        }
+        setConversations(prev => prev.map(c => (c.lastMessage?._id === messageId
+          ? { ...c, lastMessage: { ...c.lastMessage, ...blank } }
+          : c)));
       }),
 
       // Read in another of my tabs: clear the badge here too.

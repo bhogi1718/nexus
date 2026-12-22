@@ -1,6 +1,7 @@
 import { decryptFrom, cachedPlaintext } from '../crypto/sessionManager';
 import { looksLikeEnvelope } from '../crypto/envelope';
 import { decodeDescriptor } from '../crypto/attachment';
+import { applyPayload } from './payload';
 
 // Ciphertext from the encryption scheme used before this one. Its keys are gone,
 // so it can only ever be shown as "encrypted".
@@ -46,7 +47,7 @@ export const decryptMessageIfNeeded = async (message, conversation, user) => {
       ? await cachedPlaintext(content)
       : await decryptFrom(senderId(message), content);
     if (text === undefined) return { ...message, undecryptable: true };
-    return withAttachment({ ...message, content: text, isDecrypted: true });
+    return applyPayload(withAttachment({ ...message, content: text, isDecrypted: true }));
   } catch {
     return { ...message, undecryptable: true };
   }
