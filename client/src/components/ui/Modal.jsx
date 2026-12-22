@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 
@@ -82,12 +83,20 @@ export const Modal = ({ isOpen, onClose, title, label, children, footer, padded 
 
   if (!isOpen && !closing) return null;
 
-  return (
+  // Rendered on the body: a blurred or animated ancestor would otherwise trap a
+  // fixed dialog inside itself. Events are stopped here so a form or press
+  // inside the dialog doesn't also act on whatever opened it.
+  const contain = (e) => e.stopPropagation();
+
+  return createPortal(
     <div
+      onSubmit={contain}
+      onPointerDown={contain}
+      onContextMenu={contain}
       className={`fixed inset-0 z-50 flex items-end md:items-center justify-center
         bg-surface-inverse/40 backdrop-blur-sm
         ${closing ? 'animate-fade-out' : 'animate-fade-in'}`}
-      onClick={beginClose}
+      onClick={(e) => { e.stopPropagation(); beginClose(); }}
     >
       <div
         ref={panelRef}
@@ -126,6 +135,7 @@ export const Modal = ({ isOpen, onClose, title, label, children, footer, padded 
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
