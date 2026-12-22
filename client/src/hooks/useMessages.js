@@ -482,6 +482,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     deleteForEveryone,
     forwardMessage,
     sendPoll, vote,
+    sendText: (text) => sendContent(text),
     messageInput, setMessageInput,
     loadingMessages,
     loadingOlder,

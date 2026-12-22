@@ -6,7 +6,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { EMOJI_GROUPS } from '../utils/emoji';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useToast } from './ui/Toast';
-import { PollComposer } from './PollComposer';
+import { ShareMenu } from './ShareMenu';
 
 const MAX_HEIGHT_PX = 160;
 
@@ -22,6 +22,7 @@ export const MessageInput = React.forwardRef(({
   encryptAttachments = false,
   banner,
   onCreatePoll,
+  onSendText,
 }, ref) => {
   const textareaRef = useRef(null);
   const formRef = useRef(null);
@@ -33,7 +34,6 @@ export const MessageInput = React.forwardRef(({
   const canSend = !disabled && value.trim().length > 0;
 
   const toast = useToast();
-  const [creatingPoll, setCreatingPoll] = useState(false);
   const voice = useVoiceRecorder({
     onRecorded: file => fileInputRef.current?.uploadFile(file),
     onError: message => toast.error(message),
@@ -97,8 +97,6 @@ export const MessageInput = React.forwardRef(({
   };
 
   return (
-    <>
-    <PollComposer isOpen={creatingPoll} onClose={() => setCreatingPoll(false)} onCreate={onCreatePoll} />
     <form
       ref={formRef}
       onSubmit={onSubmit}
@@ -126,11 +124,7 @@ export const MessageInput = React.forwardRef(({
           />
         </div>
 
-        {onCreatePoll && (
-          <IconButton label="Create a poll" onClick={() => setCreatingPoll(true)} className="flex-shrink-0">
-            <Icon name="ballot" className="text-[22px]" />
-          </IconButton>
-        )}
+        {onCreatePoll && <ShareMenu onCreatePoll={onCreatePoll} onSendText={onSendText} />}
         <div className="flex-1 min-w-0 relative flex items-end bg-surface-sunken border border-transparent rounded-2xl
           focus-within:bg-surface focus-within:border-accent-strong focus-within:ring-4 focus-within:ring-accent/20
           transition-all duration-fast">
@@ -239,7 +233,6 @@ export const MessageInput = React.forwardRef(({
         )}
       </div>
     </form>
-    </>
   );
 });
 

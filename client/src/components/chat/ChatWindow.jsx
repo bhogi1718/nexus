@@ -40,6 +40,7 @@ export const ChatWindow = ({
   onSetTimer,
   onVote,
   onCreatePoll,
+  onSendText,
 }) => {
   // Null when closed. Results come from the messages loaded on this device.
   const [search, setSearch] = useState(null);
@@ -287,6 +288,7 @@ export const ChatWindow = ({
           onUploadSuccess={onUploadSuccess}
           banner={banner}
           onCreatePoll={onCreatePoll}
+          onSendText={onSendText}
           // Same rule as text: private chats are end-to-end encrypted.
           encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
         />

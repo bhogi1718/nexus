@@ -19,8 +19,8 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Polls
 - [ ] View-once photos
 - [ ] Scheduled messages
-- [ ] Share a contact
-- [ ] Share a location
+- [x] Share a contact
+- [x] Share a location
 - [ ] Link previews made on the sender's device
 
 ## Chats
