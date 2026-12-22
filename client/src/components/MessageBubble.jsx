@@ -3,6 +3,7 @@ import { Avatar } from './ui/Avatar';
 import { Icon } from './ui/Icon';
 import { MediaMessage } from './MediaMessage';
 import { MessageStatus, messageStatus } from './MessageStatus';
+import { FormattedText } from './FormattedText';
 import { isSealedWithoutKey } from '../utils/attachments';
 
 const LONG_PRESS_MS = 450;
@@ -123,7 +124,7 @@ export const MessageBubble = ({
         {message.fileUrl && !lockedFile && <MediaMessage message={message} isCurrentUser={isCurrentUser} />}
 
         {!message.fileUrl && !message.undecryptable && message.content && (
-          <p className="text-body-md whitespace-pre-wrap break-words">{message.content}</p>
+          <p className="text-body-md whitespace-pre-wrap break-words"><FormattedText text={message.content} /></p>
         )}
 
         {(message.undecryptable || lockedFile) && (

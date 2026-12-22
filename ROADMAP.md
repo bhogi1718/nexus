@@ -12,7 +12,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Edit a sent message
 - [x] Delete for everyone
 - [ ] Forward a message
-- [ ] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
+- [x] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
 - [ ] Search inside a chat
 - [ ] Star messages
 - [ ] Voice messages
