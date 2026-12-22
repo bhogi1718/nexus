@@ -21,6 +21,7 @@ import { SettingsPanel } from '../components/chat/SettingsPanel';
 import { SearchResultItem } from '../components/chat/SearchResultItem';
 import { ChatList } from '../components/chat/ChatList';
 import chatAPI from '../services/chatService';
+import { exportChat } from '../utils/exportChat';
 import { Icon } from '../components/ui/Icon';
 import { IconButton } from '../components/ui/IconButton';
 import { Avatar } from '../components/ui/Avatar';
@@ -201,6 +202,17 @@ export const Chat = () => {
           ? { ...p, blocked, ...(blocked && { isOnline: false, lastSeen: null }) }
           : p)),
       })))}
+      onExportChat={async (conversationId) => {
+        const conversation = conversations.find(c => c._id === conversationId);
+        if (!conversation) return;
+        const nameOf = (sender) => (String(sender?._id || sender) === String(user?.id) ? user.name : displayName(sender));
+        try {
+          const count = await exportChat(conversation, user, nameOf, getConversationName(conversation));
+          toast.success(`Exported ${count} messages`);
+        } catch {
+          setError('Could not export this chat');
+        }
+      }}
       isOpenChat={Boolean(selectedConversationObj?.participants?.some(p => String(p._id) === String(infoUserId)))}
     />
   );

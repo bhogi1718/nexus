@@ -29,6 +29,7 @@ export const ContactInfoPanel = ({
   onSetNickname,
   onDeleteChat,
   onBlockChange,
+  onExportChat,
   isOpenChat = false,
 }) => {
   const toast = useToast();
@@ -216,6 +217,9 @@ export const ContactInfoPanel = ({
                 ) : onAddContact ? (
                   <SettingRow icon="person_add" label="Add to contacts" onClick={addContact} />
                 ) : null}
+                {onExportChat && person.conversationId && (
+                  <SettingRow icon="download" label="Export chat" description="Saves a readable, unencrypted copy" onClick={() => onExportChat(person.conversationId)} />
+                )}
                 <SettingRow
                   icon="block"
                   label={person.blocked ? `Unblock ${shownName}` : `Block ${shownName}`}
