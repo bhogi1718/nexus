@@ -44,6 +44,28 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
   );
 
   return (
+    <>
+    {/* Outside the header: its backdrop blur would trap a fixed dialog inside it. */}
+      <Modal isOpen={choosingTimer} onClose={() => setChoosingTimer(false)} title="Disappearing messages">
+        <p className="text-body-md text-content-secondary mb-md">
+          New messages in this chat disappear for both of you after the time you pick. Messages already sent stay.
+          Someone can still copy or photograph a message before it goes.
+        </p>
+        <div className="space-y-xs">
+          {TIMERS.map(option => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={timer === option.value}
+              onClick={() => { setChoosingTimer(false); onSetTimer(option.value); }}
+              className="w-full px-md py-3 rounded-lg border border-border text-left text-title-sm text-content
+                hover:bg-surface-sunken aria-pressed:bg-surface-accent aria-pressed:border-accent-strong"
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </Modal>
     <header className="px-sm md:px-md h-16 border-b border-border bg-surface/90 backdrop-blur-md flex-shrink-0 flex items-center gap-sm">
       {onBack && (
         <IconButton label="Back to conversations" onClick={onBack} className="md:hidden -ml-1">
@@ -82,27 +104,6 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
         </IconButton>
       )}
 
-      <Modal isOpen={choosingTimer} onClose={() => setChoosingTimer(false)} title="Disappearing messages">
-        <p className="text-body-md text-content-secondary mb-md">
-          New messages in this chat disappear for both of you after the time you pick. Messages already sent stay.
-          Someone can still copy or photograph a message before it goes.
-        </p>
-        <div className="space-y-xs">
-          {TIMERS.map(option => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={timer === option.value}
-              onClick={() => { setChoosingTimer(false); onSetTimer(option.value); }}
-              className="w-full px-md py-3 rounded-lg border border-border text-left text-title-sm text-content
-                hover:bg-surface-sunken aria-pressed:bg-surface-accent aria-pressed:border-accent-strong"
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </Modal>
-
       {onSearch && (
         <IconButton label="Search in chat" onClick={onSearch}>
           <Icon name="search" className="text-[22px]" />
@@ -115,5 +116,6 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
         </IconButton>
       )}
     </header>
+    </>
   );
 };
