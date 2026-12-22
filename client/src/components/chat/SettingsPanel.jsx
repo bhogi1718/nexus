@@ -13,6 +13,7 @@ import { SettingGroup, SettingRow } from '../ui/SettingGroup';
 import { TextField } from '../ui/TextField';
 import { Toggle } from '../ui/Toggle';
 import { WALLPAPERS } from '../../utils/wallpapers';
+import { LockSetting } from './LockSetting';
 
 const APP_VERSION = '1.1.0';
 const DEFAULT_ABOUT = "Hey there! I'm using Nexus";
@@ -267,6 +268,8 @@ const PrivacyPage = () => {
           action={<Toggle checked={settings.readReceipts} onChange={v => update('readReceipts', v)} disabled={pending === 'readReceipts'} label="Read receipts" />}
         />
       </SettingGroup>
+
+      <LockSetting />
 
       <SettingGroup title="Who can reach me">
         <SettingRow icon="group" label="Messages" description="Only people you have added as contacts can start a chat with you." />

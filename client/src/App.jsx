@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { PreferencesProvider } from './context/PreferencesContext';
 import { ToastProvider } from './components/ui/Toast';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { AppLock } from './components/AppLock';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageMeta } from './components/PageMeta';
 import { Landing } from './pages/Landing';
@@ -28,7 +29,9 @@ function App() {
                   path="/chat"
                   element={
                     <ProtectedRoute>
-                      <Chat />
+                      <AppLock>
+                        <Chat />
+                      </AppLock>
                     </ProtectedRoute>
                   }
                 />
