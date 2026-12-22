@@ -1,6 +1,6 @@
 # Nexus
 
-A real-time messaging app with **end-to-end encrypted private chats**, built on the MERN stack.
+An open-source messenger for people, with **end-to-end encrypted private chats**, built on the MERN stack.
 
 Messages are encrypted on the sender's device using the same building blocks as the Signal protocol (X3DH key agreement and the Double Ratchet), so the server only ever stores and relays ciphertext. Everything else you expect from a modern messenger is there too: live delivery, read ticks, presence, contacts, file sharing and an installable PWA.
 
@@ -8,6 +8,13 @@ Messages are encrypted on the sender's device using the same building blocks as 
 
 ### Messaging
 - **Real-time chat** over Socket.io, with typing indicators and instant delivery
+- **Replies, reactions, editing, delete for everyone and forwarding**
+- **Voice messages, polls, view-once photos and scheduled messages**
+- **Share your location or a contact**, and format text with *bold*, _italic_, ~strikethrough~ and `code`
+- **Disappearing messages** (24 hours, 7 days or 90 days)
+- **Search, starred messages, pinned, archived and muted chats, chat export and wallpapers**
+- **Block a contact**, with a warning on chats from people you don't know
+- **App lock** with a PIN on this device
 - **Delivery and read receipts:** sent, delivered and read ticks on every message
 - **Online status and last seen**, updated live
 - **Contacts:** add, remove, set nicknames, view contact profiles
@@ -21,6 +28,17 @@ Messages are encrypted on the sender's device using the same building blocks as 
 - **Passwordless sign-in** with one-time email codes, stored hashed, with attempt limits and temporary account lockout
 - **Rate limiting** on code requests, code verification and the general API
 - **Privacy controls:** turn off read receipts or hide your last seen and online status. Like WhatsApp, the setting works both ways.
+
+Replies, reactions, edits, votes and polls travel inside the encrypted message, so the server can't read them. It does learn that a message changes an earlier one, when a disappearing or scheduled message is due, and who has blocked whom.
+
+What is planned next is in [ROADMAP.md](ROADMAP.md).
+
+## Tests
+
+```bash
+cd client && npm test       # protocol and app logic
+cd server && npm test       # API end to end, against a temporary in-memory database
+```
 
 ## How the encryption works
 
