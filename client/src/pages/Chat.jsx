@@ -78,6 +78,7 @@ export const Chat = () => {
     toggleReaction,
     deleteForEveryone,
     forwardMessage,
+    markOpened,
     sendPoll, vote, sendText,
     messageInput,
     loadingMessages,
@@ -256,6 +257,7 @@ export const Chat = () => {
       onVote={vote}
       onCreatePoll={sendPoll}
       onSendText={sendText}
+      onOpened={markOpened}
       isUnknown={Boolean(selectedConversationObj && isUnknownSender(selectedConversationObj))}
       onAddContact={handleAddUnknownContact}
       onReact={toggleReaction}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal } from './ui/Modal';
 import { Icon } from './ui/Icon';
 import { IconButton } from './ui/IconButton';
@@ -20,7 +20,8 @@ const Item = ({ icon, label, onClick }) => (
 );
 
 /** The "share something" button beside the composer. */
-export const ShareMenu = ({ onCreatePoll, onSendText }) => {
+export const ShareMenu = ({ onCreatePoll, onSendText, onViewOnce }) => {
+  const photoRef = useRef(null);
   const [view, setView] = useState(null); // 'menu' | 'poll' | 'contact'
   const [contacts, setContacts] = useState([]);
   const toast = useToast();
@@ -54,6 +55,7 @@ export const ShareMenu = ({ onCreatePoll, onSendText }) => {
 
       <Modal isOpen={view === 'menu'} onClose={close} label="Share" padded={false}>
         <div className="divide-y divide-border">
+          {onViewOnce && <Item icon="looks_one" label="View-once photo" onClick={() => { close(); photoRef.current?.click(); }} />}
           <Item icon="ballot" label="Poll" onClick={() => setView('poll')} />
           <Item icon="location_on" label="My location" onClick={shareLocation} />
           <Item icon="person" label="Contact" onClick={pickContact} />
@@ -71,6 +73,14 @@ export const ShareMenu = ({ onCreatePoll, onSendText }) => {
           </div>
         )}
       </Modal>
+
+      <input
+        ref={photoRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        className="hidden"
+        onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) onViewOnce(file); }}
+      />
 
       <PollComposer isOpen={view === 'poll'} onClose={close} onCreate={onCreatePoll} />
     </>

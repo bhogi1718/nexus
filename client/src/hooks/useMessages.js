@@ -216,6 +216,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
         fileName: media.fileName,
         fileSize: media.fileSize,
         type: media.type,
+        viewOnce: media.viewOnce,
         fileKey: media.fileKey,
         fileMime: media.fileMime,
         media,
@@ -362,6 +363,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
       fileSize: mediaData.fileSize,
       type: mediaData.type,
       s3Key: mediaData.s3Key,
+      viewOnce: mediaData.viewOnce && Boolean(sealed),
       // Encrypted on this device: the real name, size and type go inside the
       // encrypted message, and the server is sent placeholders (`wire`).
       ...(sealed && {
@@ -467,6 +469,10 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     }
   };
 
+  const markOpened = (messageId) => setMessages(prev => prev.map(m => (m._id === messageId
+    ? { ...m, opened: true, content: '', fileUrl: null, fileName: null, fileKey: null }
+    : m)));
+
   const markDeleted = (messageId) => setMessages(prev => prev.map(m => (m._id === messageId
     ? { ...m, deleted: true, content: '', fileUrl: null, fileName: null, replyTo: null, undecryptable: false }
     : m)));
@@ -481,6 +487,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     toggleReaction,
     deleteForEveryone,
     forwardMessage,
+    markOpened,
     sendPoll, vote,
     sendText: (text) => sendContent(text),
     messageInput, setMessageInput,

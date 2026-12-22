@@ -5,6 +5,7 @@ import { MediaMessage } from './MediaMessage';
 import { MessageStatus, messageStatus } from './MessageStatus';
 import { FormattedText } from './FormattedText';
 import { Poll } from './Poll';
+import { ViewOnce } from './ViewOnce';
 import { isSealedWithoutKey } from '../utils/attachments';
 
 const LONG_PRESS_MS = 450;
@@ -30,6 +31,7 @@ export const MessageBubble = ({
   onReact,
   isStarred = false,
   onVote,
+  onOpened,
 }) => {
   const timerRef = useRef(null);
   const [isPressed, setIsPressed] = useState(false);
@@ -124,11 +126,15 @@ export const MessageBubble = ({
           </p>
         )}
 
-        {message.fileUrl && !lockedFile && <MediaMessage message={message} isCurrentUser={isCurrentUser} />}
+        {message.viewOnce && !message.deleted && !message.undecryptable && (
+          <ViewOnce message={message} isCurrentUser={isCurrentUser} onOpened={onOpened} />
+        )}
+
+        {!message.viewOnce && message.fileUrl && !lockedFile && <MediaMessage message={message} isCurrentUser={isCurrentUser} />}
 
         {message.poll && !message.deleted && <Poll message={message} userId={String(user?.id)} onVote={onVote} />}
 
-        {!message.poll && !message.fileUrl && !message.undecryptable && message.content && (
+        {!message.poll && !message.viewOnce && !message.fileUrl && !message.undecryptable && message.content && (
           <p className="text-body-md whitespace-pre-wrap break-words"><FormattedText text={message.content} /></p>
         )}
 

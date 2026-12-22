@@ -22,7 +22,7 @@ export const MessageContextMenu = ({
   isStarred, onStar, onForward,
 }) => {
   const toast = useToast();
-  const canCopy = Boolean(message.content) && !message.undecryptable && !message.fileUrl;
+  const canCopy = Boolean(message.content) && !message.undecryptable && !message.fileUrl && !message.viewOnce;
   // Only a message the server has, and this device can read, can be acted on.
   const sent = !message.failed && !String(message._id).startsWith('temp-') && !message.deleted;
   const readable = sent && !message.undecryptable;
@@ -63,7 +63,7 @@ export const MessageContextMenu = ({
       )}
       <div className="divide-y divide-border">
         {readable && <Action icon="reply" label="Reply" onClick={() => onReply(message)} />}
-        {readable && !message.fileUrl && !message.poll && <Action icon="forward" label="Forward" onClick={() => onForward(message)} />}
+        {readable && !message.fileUrl && !message.poll && !message.viewOnce && <Action icon="forward" label="Forward" onClick={() => onForward(message)} />}
         {readable && <Action icon="star" label={isStarred ? 'Unstar' : 'Star'} onClick={() => onStar(message)} />}
         {readable && isCurrentUser && canCopy && !message.poll && <Action icon="edit" label="Edit" onClick={() => onEdit(message)} />}
         {canCopy && <Action icon="content_copy" label="Copy text" onClick={handleCopy} />}

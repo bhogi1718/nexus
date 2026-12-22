@@ -87,6 +87,7 @@ const toWire = (message, sender, clientId) => {
     content: message.content,
     type: message.type,
     isControl: message.isControl || false,
+    viewOnce: message.viewOnce || false,
     expiresAt: message.expiresAt || null,
     createdAt: message.createdAt,
     deliveredTo: message.deliveredTo || [],
@@ -235,6 +236,7 @@ export const registerRealtime = (io) => {
           expiresAt: expiryFor(conversation),
           ...(blocking.hiddenFrom && { deletedFor: [blocking.hiddenFrom] }),
           ...attachment,
+          viewOnce: Boolean(attachment) && data.viewOnce === true,
         });
 
         // A new message brings a deleted chat back for everyone, as in WhatsApp;

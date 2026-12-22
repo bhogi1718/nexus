@@ -11,6 +11,9 @@ const messageSchema = new mongoose.Schema({
   // one instead of appearing in the chat, so it isn't unread or previewed.
   isControl: { type: Boolean, default: false },
   deleted: { type: Boolean, default: false },
+  // A photo the recipient may open once; the file is destroyed when they do.
+  viewOnce: { type: Boolean, default: false },
+  opened: { type: Boolean, default: false },
   // Set when the chat has disappearing messages on.
   expiresAt: { type: String, default: null, index: true },
   fileUrl: { type: String, default: null },

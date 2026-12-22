@@ -17,7 +17,7 @@ const MediaUploaderComponent = forwardRef(({ onUploadSuccess, conversationId, en
   const fileInputRef = useRef(null);
   const toast = useToast();
 
-  const uploadFile = async (file) => {
+  const uploadFile = async (file, { viewOnce = false } = {}) => {
     if (!conversationId) {
       toast.error('Open a conversation before attaching a file.');
       return;
@@ -60,7 +60,7 @@ const MediaUploaderComponent = forwardRef(({ onUploadSuccess, conversationId, en
       else if (file.type.startsWith('video/')) messageType = 'video';
       else if (file.type.startsWith('audio/')) messageType = 'voice';
 
-      if (sealed) {
+      if (sealed && !viewOnce) {
         // The sender already has the file: show it without downloading it back.
         rememberOpened(response.data.url, file);
       }
@@ -71,6 +71,7 @@ const MediaUploaderComponent = forwardRef(({ onUploadSuccess, conversationId, en
         type: messageType,
         s3Key: response.data.s3Key,
         sealed,
+        viewOnce,
       });
     } catch (error) {
       toast.error(error.response?.data?.message || 'Upload failed. Please try again.');

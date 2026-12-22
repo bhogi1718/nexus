@@ -33,6 +33,7 @@ export const chatAPI = {
   setContactNickname: (contactId, nickname) =>
     api.put(`/chat/contacts/${seg(contactId)}/nickname`, { nickname }),
 
+  markOpened: (messageId) => api.post(`/chat/message/${seg(messageId)}/opened`),
   blockUser: (userId) => api.put(`/chat/blocks/${seg(userId)}`),
   unblockUser: (userId) => api.delete(`/chat/blocks/${seg(userId)}`),
 

@@ -36,6 +36,8 @@ const formatMessage = (message, viewerId, usersById) => message ? {
   content: message.content,
   isControl: message.isControl || false,
   deleted: message.deleted || false,
+  viewOnce: message.viewOnce || false,
+  opened: message.opened || false,
   expiresAt: message.expiresAt || null,
   fileUrl: message.fileUrl,
   fileName: message.fileName,
@@ -185,6 +187,32 @@ export const markConversationRead = async (req, res) => {
     res.status(200).json({ message: 'Conversation marked as read', updated });
   } catch (error) {
     sendError(res, error, 'Mark conversation read error');
+  }
+};
+
+// The recipient has seen a view-once photo: destroy the file for good.
+export const markViewOnceOpened = async (req, res) => {
+  try {
+    const message = await Message.findById(req.params.messageId);
+    const conversation = message && await Conversation.findById(message.conversationId);
+    if (!message?.viewOnce || !isParticipant(conversation, req.userId) || message.sender === req.userId) {
+      return res.status(404).json({ message: 'Message not found' });
+    }
+    if (message.storageKey) {
+      try {
+        await deleteFile(message.storageKey, resourceTypeFor(getMimeType(message.fileName || '')));
+      } catch (storageErr) {
+        console.error('Failed to delete view-once file:', message.storageKey, storageErr.message);
+      }
+    }
+    await Message.update(message.messageId, {
+      opened: true, content: '', fileUrl: null, fileName: null, fileSize: null, storageKey: null,
+    });
+    const event = { messageId: message.messageId, conversationId: message.conversationId };
+    conversation.participants.forEach(p => emitToUser(p, 'message:opened', event));
+    res.status(200).json({ message: 'Opened' });
+  } catch (error) {
+    sendError(res, error, 'View once error');
   }
 };
 

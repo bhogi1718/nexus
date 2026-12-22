@@ -112,3 +112,20 @@ test('a blocked person can send, but nothing reaches the blocker', async () => {
   const after = await server.emit(a, 'message:send', { conversationId, content: 'again' });
   await server.next(b, 'conversation:notify', m => m._id === after.messageId);
 });
+
+test('a view-once photo can be opened once, by the recipient only', async () => {
+  const { alice, bob, conversationId } = await server.pair('Pia', 'Quin');
+  const a = await server.connect(alice);
+  const { messageId } = await server.emit(a, 'message:send', {
+    conversationId, content: 'ciphertext', fileUrl: 'https://res.cloudinary.com/test/raw/upload/x',
+    fileName: 'attachment.bin', fileSize: 10, type: 'document', viewOnce: true,
+  });
+  const url = `/chat/message/${messageId}/opened`;
+
+  assert.equal((await server.request(alice, 'POST', url)).status, 404);
+  assert.equal((await server.request(bob, 'POST', url)).status, 200);
+  const { body } = await server.request(bob, 'GET', `/chat/conversation/${conversationId}/messages`);
+  assert.equal(body.messages[0].opened, true);
+  assert.equal(body.messages[0].fileUrl, null);
+  assert.equal(body.messages[0].content, '');
+});

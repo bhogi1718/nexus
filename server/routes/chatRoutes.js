@@ -13,6 +13,7 @@ import {
   deleteConversation,
   updateConversationSettings,
   blockUser,
+  markViewOnceOpened,
   unblockUser,
   addContact,
   getContacts,
@@ -41,6 +42,7 @@ router.get('/conversation/:conversationId/messages', getMessages);
 router.post('/conversation/:conversationId/message', sendMessage);
 router.put('/message/:messageId/read', markAsRead);
 router.delete('/message/:messageId', deleteMessageForMe);
+router.post('/message/:messageId/opened', markViewOnceOpened);
 router.put('/conversation/:conversationId/read', markConversationRead);
 
 // Search (contacts only)

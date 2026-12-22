@@ -45,6 +45,7 @@ export const ChatWindow = ({
   onSendText,
   isUnknown,
   onAddContact,
+  onOpened,
 }) => {
   const { prefs } = usePreferences();
   // Null when closed. Results come from the messages loaded on this device.
@@ -265,6 +266,7 @@ export const ChatWindow = ({
                       onReact={onReact}
                       isStarred={starred?.has(message._id)}
                       onVote={onVote}
+                      onOpened={onOpened}
                     />
                   );
                 })}

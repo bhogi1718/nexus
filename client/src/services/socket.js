@@ -138,6 +138,7 @@ export const sendMessage = (conversationId, content, { clientId, media, isContro
     payload.fileSize = meta.fileSize;
     payload.type = meta.type;
     payload.s3Key = media.s3Key;
+    if (media.viewOnce) payload.viewOnce = true;
   }
 
   // Without a timeout a send lost mid-reconnect would spin forever.

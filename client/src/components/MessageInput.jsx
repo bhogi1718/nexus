@@ -124,7 +124,13 @@ export const MessageInput = React.forwardRef(({
           />
         </div>
 
-        {onCreatePoll && <ShareMenu onCreatePoll={onCreatePoll} onSendText={onSendText} />}
+        {onCreatePoll && (
+          <ShareMenu
+            onCreatePoll={onCreatePoll}
+            onSendText={onSendText}
+            onViewOnce={encryptAttachments ? file => fileInputRef.current?.uploadFile(file, { viewOnce: true }) : undefined}
+          />
+        )}
         <div className="flex-1 min-w-0 relative flex items-end bg-surface-sunken border border-transparent rounded-2xl
           focus-within:bg-surface focus-within:border-accent-strong focus-within:ring-4 focus-within:ring-accent/20
           transition-all duration-fast">
