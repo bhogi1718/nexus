@@ -18,7 +18,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Voice messages (up to 5 minutes)
 - [x] Polls
 - [x] View-once photos
-- [ ] Scheduled messages
+- [x] Scheduled messages (up to 30 days ahead)
 - [x] Share a contact
 - [x] Share a location
 - [ ] Link previews made on the sender's device

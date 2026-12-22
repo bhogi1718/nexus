@@ -3,6 +3,7 @@ import { Modal } from './ui/Modal';
 import { Icon } from './ui/Icon';
 import { IconButton } from './ui/IconButton';
 import { PollComposer } from './PollComposer';
+import { ScheduleModal } from './ScheduleModal';
 import { useToast } from './ui/Toast';
 import chatAPI from '../services/chatService';
 
@@ -20,7 +21,7 @@ const Item = ({ icon, label, onClick }) => (
 );
 
 /** The "share something" button beside the composer. */
-export const ShareMenu = ({ onCreatePoll, onSendText, onViewOnce }) => {
+export const ShareMenu = ({ onCreatePoll, onSendText, onViewOnce, schedule }) => {
   const photoRef = useRef(null);
   const [view, setView] = useState(null); // 'menu' | 'poll' | 'contact'
   const [contacts, setContacts] = useState([]);
@@ -59,6 +60,7 @@ export const ShareMenu = ({ onCreatePoll, onSendText, onViewOnce }) => {
           <Item icon="ballot" label="Poll" onClick={() => setView('poll')} />
           <Item icon="location_on" label="My location" onClick={shareLocation} />
           <Item icon="person" label="Contact" onClick={pickContact} />
+          {schedule && <Item icon="schedule" label="Schedule a message" onClick={() => setView('schedule')} />}
         </div>
       </Modal>
 
@@ -81,6 +83,10 @@ export const ShareMenu = ({ onCreatePoll, onSendText, onViewOnce }) => {
         className="hidden"
         onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) onViewOnce(file); }}
       />
+
+      {schedule && (
+        <ScheduleModal isOpen={view === 'schedule'} onClose={close} onSchedule={schedule.add} loadScheduled={schedule.list} />
+      )}
 
       <PollComposer isOpen={view === 'poll'} onClose={close} onCreate={onCreatePoll} />
     </>

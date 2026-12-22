@@ -46,6 +46,7 @@ export const ChatWindow = ({
   isUnknown,
   onAddContact,
   onOpened,
+  schedule,
 }) => {
   const { prefs } = usePreferences();
   // Null when closed. Results come from the messages loaded on this device.
@@ -307,6 +308,7 @@ export const ChatWindow = ({
           banner={banner}
           onCreatePoll={onCreatePoll}
           onSendText={onSendText}
+          schedule={schedule}
           // Same rule as text: private chats are end-to-end encrypted.
           encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
         />

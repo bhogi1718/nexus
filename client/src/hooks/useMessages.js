@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { encodeText, encodeControl, encodePoll, applyPayload, applyControls } from '../utils/payload';
 import chatAPI from '../services/chatService';
-import { encryptFor as encryptForPeer, noteExpiry, purgeExpiredText } from '../crypto/sessionManager';
+import { encryptFor as encryptForPeer, noteExpiry, purgeExpiredText, cachedPlaintext } from '../crypto/sessionManager';
 import {
   joinConversation,
   leaveConversation,
@@ -487,6 +487,16 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     toggleReaction,
     deleteForEveryone,
     forwardMessage,
+    // Encrypted now, so the server holds only ciphertext while it waits.
+    scheduleText: async (text, sendAt) => {
+      const conversationId = selectedConversationRef.current;
+      const wire = await encryptFor(conversationId, encodeText(text));
+      await chatAPI.scheduleMessage(conversationId, wire, sendAt);
+    },
+    loadScheduled: async () => {
+      const { data } = await chatAPI.getScheduled(selectedConversationRef.current);
+      return Promise.all(data.messages.map(async m => ({ ...m, content: (await cachedPlaintext(m.content)) ?? 'Encrypted message' })));
+    },
     markOpened,
     sendPoll, vote,
     sendText: (text) => sendContent(text),

@@ -14,6 +14,8 @@ const messageSchema = new mongoose.Schema({
   // A photo the recipient may open once; the file is destroyed when they do.
   viewOnce: { type: Boolean, default: false },
   opened: { type: Boolean, default: false },
+  // Held back until this time; cleared once delivered.
+  scheduledFor: { type: String, default: null, index: true },
   // Set when the chat has disappearing messages on.
   expiresAt: { type: String, default: null, index: true },
   fileUrl: { type: String, default: null },
@@ -32,7 +34,7 @@ messageSchema.index({ conversationId: 1, createdAt: -1 });
 const MessageModel = mongoose.model('Message', messageSchema);
 
 // Not yet expired. Applied wherever messages are shown or counted.
-const live = () => ({ $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date().toISOString() } }] });
+const live = () => ({ scheduledFor: null, $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date().toISOString() } }] });
 
 const toPlain = (doc) => {
   if (!doc) return null;
@@ -93,6 +95,30 @@ export class Message {
     });
   }
 
+  static async findDue(limit) {
+    const docs = await MessageModel.find({ scheduledFor: { $ne: null, $lte: new Date().toISOString() } }).limit(limit);
+    return docs.map(toPlain);
+  }
+
+  static async findScheduled(conversationId, sender) {
+    const docs = await MessageModel.find({ conversationId, sender, scheduledFor: { $ne: null } }).sort({ scheduledFor: 1 });
+    return docs.map(toPlain);
+  }
+
+  static async release(messageId, extra) {
+    const now = new Date().toISOString();
+    return toPlain(await MessageModel.findOneAndUpdate(
+      { messageId, scheduledFor: { $ne: null } },
+      { $set: { ...extra, scheduledFor: null, createdAt: now, updatedAt: now } },
+      { new: true }
+    ));
+  }
+
+  static async cancelScheduled(messageId, sender) {
+    const result = await MessageModel.deleteOne({ messageId, sender, scheduledFor: { $ne: null } });
+    return result.deletedCount === 1;
+  }
+
   static async findExpired(limit) {
     const docs = await MessageModel.find({ expiresAt: { $ne: null, $lte: new Date().toISOString() } }).limit(limit);
     return docs.map(toPlain);
@@ -139,7 +165,7 @@ export class Message {
     if (!messageIds?.length) return [];
     // Hidden messages (deleted, or sent by someone this person blocked) are never
     // reported as delivered.
-    const query = { messageId: { $in: messageIds }, sender: { $ne: userId }, deletedFor: { $ne: userId }, deliveredTo: { $ne: userId } };
+    const query = { scheduledFor: null, messageId: { $in: messageIds }, sender: { $ne: userId }, deletedFor: { $ne: userId }, deliveredTo: { $ne: userId } };
     // Restrict to conversations the user belongs to, so nobody can stamp
     // themselves onto messages in conversations they aren't part of.
     if (allowedConversationIds) query.conversationId = { $in: [...allowedConversationIds] };
@@ -159,7 +185,7 @@ export class Message {
   static async findUndelivered(conversationIds, userId) {
     if (!conversationIds?.length) return [];
     const docs = await MessageModel.find(
-      { conversationId: { $in: conversationIds }, sender: { $ne: userId }, deletedFor: { $ne: userId }, deliveredTo: { $ne: userId } },
+      { scheduledFor: null, conversationId: { $in: conversationIds }, sender: { $ne: userId }, deletedFor: { $ne: userId }, deliveredTo: { $ne: userId } },
       { messageId: 1 }
     );
     return docs.map(d => d.messageId);
@@ -171,7 +197,7 @@ export class Message {
    */
   static async markConversationRead(conversationId, userId) {
     const unread = await MessageModel.find(
-      { conversationId, sender: { $ne: userId }, deletedFor: { $ne: userId }, 'readBy.user': { $ne: userId } },
+      { scheduledFor: null, conversationId, sender: { $ne: userId }, deletedFor: { $ne: userId }, 'readBy.user': { $ne: userId } },
       { messageId: 1, conversationId: 1, sender: 1 }
     );
     if (!unread.length) return [];

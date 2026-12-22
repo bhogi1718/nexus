@@ -216,6 +216,58 @@ export const markViewOnceOpened = async (req, res) => {
   }
 };
 
+const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000;
+
+export const scheduleMessage = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const { content, sendAt } = req.body;
+    const conversation = await Conversation.findById(conversationId);
+    if (!conversation || !isParticipant(conversation, req.userId)) {
+      return res.status(404).json({ message: 'Conversation not found' });
+    }
+    const wait = new Date(sendAt).getTime() - Date.now();
+    if (typeof content !== 'string' || !content.trim() || !(wait > 0 && wait <= MAX_SCHEDULE_MS)) {
+      return res.status(400).json({ message: 'Pick a time in the next 30 days' });
+    }
+    if ((await Message.findScheduled(conversationId, req.userId)).length >= 20) {
+      return res.status(400).json({ message: 'You already have 20 messages waiting in this chat' });
+    }
+    const message = await Message.create({
+      conversationId, sender: req.userId, content: sanitizeMessage(content),
+      scheduledFor: new Date(sendAt).toISOString(),
+    });
+    res.status(201).json({ messageId: message.messageId, sendAt: message.scheduledFor });
+  } catch (error) {
+    sendError(res, error, 'Schedule message error');
+  }
+};
+
+export const listScheduled = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const conversation = await Conversation.findById(conversationId);
+    if (!conversation || !isParticipant(conversation, req.userId)) {
+      return res.status(404).json({ message: 'Conversation not found' });
+    }
+    const messages = await Message.findScheduled(conversationId, req.userId);
+    res.status(200).json({
+      messages: messages.map(m => ({ _id: m.messageId, content: m.content, sendAt: m.scheduledFor })),
+    });
+  } catch (error) {
+    sendError(res, error, 'List scheduled error');
+  }
+};
+
+export const cancelScheduled = async (req, res) => {
+  try {
+    const done = await Message.cancelScheduled(req.params.messageId, req.userId);
+    res.status(done ? 200 : 404).json({ message: done ? 'Cancelled' : 'Message not found' });
+  } catch (error) {
+    sendError(res, error, 'Cancel scheduled error');
+  }
+};
+
 const SETTINGS = { pinned: 'pinnedBy', archived: 'archivedBy', muted: 'mutedBy' };
 
 export const updateConversationSettings = async (req, res) => {

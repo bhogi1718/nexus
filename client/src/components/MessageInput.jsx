@@ -23,6 +23,7 @@ export const MessageInput = React.forwardRef(({
   banner,
   onCreatePoll,
   onSendText,
+  schedule,
 }, ref) => {
   const textareaRef = useRef(null);
   const formRef = useRef(null);
@@ -128,6 +129,7 @@ export const MessageInput = React.forwardRef(({
           <ShareMenu
             onCreatePoll={onCreatePoll}
             onSendText={onSendText}
+            schedule={schedule}
             onViewOnce={encryptAttachments ? file => fileInputRef.current?.uploadFile(file, { viewOnce: true }) : undefined}
           />
         )}

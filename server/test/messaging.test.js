@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { startServer } from './harness.js';
 
 let server;
-before(async () => { server = await startServer(); }, { timeout: 180000 });
+before(async () => { server = await startServer(5099, { SCHEDULER_INTERVAL_MS: '200' }); }, { timeout: 180000 });
 after(async () => { await server?.stop(); });
 
 test('a message reaches the other person and is stored as sent', async () => {
@@ -128,4 +128,22 @@ test('a view-once photo can be opened once, by the recipient only', async () => 
   assert.equal(body.messages[0].opened, true);
   assert.equal(body.messages[0].fileUrl, null);
   assert.equal(body.messages[0].content, '');
+});
+
+test('a scheduled message is hidden until its time, and can be cancelled', async () => {
+  const { alice, bob, conversationId } = await server.pair('Rex', 'Sue');
+  const b = await server.connect(bob);
+  const url = `/chat/conversation/${conversationId}/scheduled`;
+  const at = (ms) => new Date(Date.now() + ms).toISOString();
+
+  assert.equal((await server.request(alice, 'POST', url, { content: 'x', sendAt: at(-1000) })).status, 400);
+  const later = await server.request(alice, 'POST', url, { content: 'later', sendAt: at(3600000) });
+  const soon = await server.request(alice, 'POST', url, { content: 'soon', sendAt: at(1000) });
+  const history = () => server.request(bob, 'GET', `/chat/conversation/${conversationId}/messages`);
+  assert.equal((await history()).body.messages.length, 0);
+  assert.equal((await server.request(bob, 'DELETE', `/chat/scheduled/${later.body.messageId}`)).status, 404);
+  assert.equal((await server.request(alice, 'DELETE', `/chat/scheduled/${later.body.messageId}`)).status, 200);
+
+  await server.next(b, 'message:receive', m => m._id === soon.body.messageId);
+  assert.deepEqual((await history()).body.messages.map(m => m.content), ['soon']);
 });

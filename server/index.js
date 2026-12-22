@@ -18,7 +18,8 @@ import authRoutes from './routes/authRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
 import keyRoutes from './routes/keyRoutes.js';
 import { setIO } from './services/socketRegistry.js';
-import { registerRealtime } from './services/realtime.js';
+import { registerRealtime, toWire } from './services/realtime.js';
+import { startScheduler } from './services/scheduler.js';
 import { connectDB, isDBConnected } from './services/db.js';
 import { requestLogger } from './middleware/logging.js';
 import { startExpirySweep } from './services/expiry.js';
@@ -176,6 +177,7 @@ app.use((req, res) => {
 
 registerRealtime(io);
 startExpirySweep();
+startScheduler(toWire);
 
 const PORT = process.env.PORT || 5000;
 

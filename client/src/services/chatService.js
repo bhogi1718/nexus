@@ -34,6 +34,10 @@ export const chatAPI = {
     api.put(`/chat/contacts/${seg(contactId)}/nickname`, { nickname }),
 
   markOpened: (messageId) => api.post(`/chat/message/${seg(messageId)}/opened`),
+  scheduleMessage: (conversationId, content, sendAt) =>
+    api.post(`/chat/conversation/${seg(conversationId)}/scheduled`, { content, sendAt }),
+  getScheduled: (conversationId) => api.get(`/chat/conversation/${seg(conversationId)}/scheduled`),
+  cancelScheduled: (messageId) => api.delete(`/chat/scheduled/${seg(messageId)}`),
   blockUser: (userId) => api.put(`/chat/blocks/${seg(userId)}`),
   unblockUser: (userId) => api.delete(`/chat/blocks/${seg(userId)}`),
 

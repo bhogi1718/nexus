@@ -79,6 +79,7 @@ export const Chat = () => {
     deleteForEveryone,
     forwardMessage,
     markOpened,
+    scheduleText, loadScheduled,
     sendPoll, vote, sendText,
     messageInput,
     loadingMessages,
@@ -258,6 +259,7 @@ export const Chat = () => {
       onCreatePoll={sendPoll}
       onSendText={sendText}
       onOpened={markOpened}
+      schedule={{ add: scheduleText, list: loadScheduled }}
       isUnknown={Boolean(selectedConversationObj && isUnknownSender(selectedConversationObj))}
       onAddContact={handleAddUnknownContact}
       onReact={toggleReaction}

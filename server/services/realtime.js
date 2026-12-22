@@ -106,6 +106,8 @@ const toWire = (message, sender, clientId) => {
 
 // --- registration ------------------------------------------------------------
 
+export { toWire };
+
 export const registerRealtime = (io) => {
   io.use(async (socket, next) => {
     try {
