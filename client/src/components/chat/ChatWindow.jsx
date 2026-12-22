@@ -10,6 +10,8 @@ import { DateSeparator } from './DateSeparator';
 import { KeyChangeBanner } from './KeyChangeBanner';
 import { buildMessageTimeline } from '../../utils/messageGrouping';
 import { searchMessages } from '../../utils/search';
+import { wallpaperStyle } from '../../utils/wallpapers';
+import { usePreferences } from '../../context/PreferencesContext';
 
 const NEAR_BOTTOM_THRESHOLD_PX = 150;
 
@@ -41,7 +43,10 @@ export const ChatWindow = ({
   onVote,
   onCreatePoll,
   onSendText,
+  isUnknown,
+  onAddContact,
 }) => {
+  const { prefs } = usePreferences();
   // Null when closed. Results come from the messages loaded on this device.
   const [search, setSearch] = useState(null);
   const messagesContainerRef = useRef(null);
@@ -149,6 +154,16 @@ export const ChatWindow = ({
         onSearch={() => setSearch(current => (current ? null : { query: '', starredOnly: false }))}
       />
 
+      {isUnknown && peer && !peer.blocked && (
+        <div role="alert" className="flex-shrink-0 flex flex-wrap items-center gap-sm px-md py-2 bg-warning-subtle text-warning text-caption">
+          <span className="flex-1 min-w-[12rem] font-semibold">
+            This person isn't in your contacts. Be careful with links and requests for money or codes.
+          </span>
+          <button type="button" onClick={() => onAddContact?.(peer)} className="px-3 py-1 rounded-full bg-surface text-content font-semibold">Add contact</button>
+          <button type="button" onClick={() => onOpenInfo?.(peer._id)} className="px-3 py-1 rounded-full bg-surface text-danger font-semibold">Block</button>
+        </div>
+      )}
+
       {search && (
         <div className="flex-shrink-0 flex items-center gap-sm px-sm md:px-md py-2 border-b border-border bg-surface">
           <input
@@ -186,6 +201,7 @@ export const ChatWindow = ({
           onDragOver={!isMobile ? dragDrop?.onDragOver : undefined}
           onDrop={!isMobile ? dragDrop?.onDrop : undefined}
           className="flex-1 overflow-y-auto bg-bg"
+          style={wallpaperStyle(prefs.wallpaper)}
         >
           {!isMobile && dragDrop?.isDragging && (
             <div className="absolute inset-3 z-40 pointer-events-none rounded-2xl border-2 border-dashed border-accent-strong bg-surface-accent/70 backdrop-blur-sm flex flex-col items-center justify-center gap-sm animate-fade-in">

@@ -6,6 +6,7 @@ const DEFAULTS = {
   enterToSend: true,
   notifications: false,
   notificationPreview: true,
+  wallpaper: 'none',
 };
 
 const STORAGE_KEY = 'nexus:preferences';

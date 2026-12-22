@@ -12,6 +12,7 @@ import { IconButton } from '../ui/IconButton';
 import { SettingGroup, SettingRow } from '../ui/SettingGroup';
 import { TextField } from '../ui/TextField';
 import { Toggle } from '../ui/Toggle';
+import { WALLPAPERS } from '../../utils/wallpapers';
 
 const APP_VERSION = '1.1.0';
 const DEFAULT_ABOUT = "Hey there! I'm using Nexus";
@@ -287,6 +288,23 @@ const ChatsPage = () => {
           description={theme === 'dark' ? 'On' : 'Off'}
           action={<Toggle checked={theme === 'dark'} onChange={toggleTheme} label="Dark theme" />}
         />
+      </SettingGroup>
+
+      <SettingGroup title="Wallpaper">
+        <div className="grid grid-cols-4 gap-sm p-md">
+          {WALLPAPERS.map(w => (
+            <button
+              key={w.id}
+              type="button"
+              aria-pressed={prefs.wallpaper === w.id}
+              onClick={() => setPreference('wallpaper', w.id)}
+              className="rounded-lg border border-border overflow-hidden aria-pressed:ring-2 aria-pressed:ring-primary"
+            >
+              <span className="block h-16 bg-bg" style={w.style} />
+              <span className="block py-1 text-caption text-content">{w.label}</span>
+            </button>
+          ))}
+        </div>
       </SettingGroup>
 
       <SettingGroup title="Chat settings">

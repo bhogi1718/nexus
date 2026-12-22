@@ -256,6 +256,8 @@ export const Chat = () => {
       onVote={vote}
       onCreatePoll={sendPoll}
       onSendText={sendText}
+      isUnknown={Boolean(selectedConversationObj && isUnknownSender(selectedConversationObj))}
+      onAddContact={handleAddUnknownContact}
       onReact={toggleReaction}
       hasMore={hasMore}
       loadingOlder={loadingOlder}

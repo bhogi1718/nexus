@@ -30,13 +30,13 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Disappearing messages
 - [x] Export a chat
 - [ ] Chat lock (PIN on this device)
-- [ ] Wallpapers
+- [x] Wallpapers
 
 ## Privacy and safety
 - [x] Block a user
 - [ ] Two-step verification (PIN on top of the email code)
 - [ ] Hide profile photo / about from non-contacts
-- [ ] Warning for messages from unknown senders
+- [x] Warning for messages from unknown senders
 
 ## Larger pieces (each needs a written design first)
 - [ ] Multi-device with encrypted key backup
