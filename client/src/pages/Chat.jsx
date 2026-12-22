@@ -10,6 +10,7 @@ import { useChatSocket } from '../hooks/useChatSocket';
 import { useStarred } from '../hooks/useStarred';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { MessageContextMenu } from '../components/MessageContextMenu';
+import { ForwardModal } from '../components/ForwardModal';
 import { EmptyState } from '../components/EmptyState';
 import { Sidebar } from '../components/chat/Sidebar';
 import { MobileTabBar } from '../components/chat/MobileTabBar';
@@ -41,6 +42,7 @@ export const Chat = () => {
   const [typingUsers, setTypingUsers] = useState([]);
   const [activeTab, setActiveTab] = useState('chats'); // 'chats' | 'contacts' | 'profile' (settings)
   const [infoUserId, setInfoUserId] = useState(null);
+  const [forwarding, setForwarding] = useState(null);
 
   const {
     loading,
@@ -73,6 +75,7 @@ export const Chat = () => {
     editing, startEdit, cancelEdit,
     toggleReaction,
     deleteForEveryone,
+    forwardMessage,
     messageInput,
     loadingMessages,
     loadingOlder,
@@ -428,8 +431,21 @@ export const Chat = () => {
           onReact={toggleReaction}
           isStarred={starred.has(contextMenu._id)}
           onStar={(message) => { toggleStar(message._id); setContextMenu(null); }}
+          onForward={(message) => { setForwarding(message); setContextMenu(null); }}
         />
       )}
+
+      <ForwardModal
+        message={forwarding}
+        conversations={conversations}
+        nameOf={getConversationName}
+        onClose={() => setForwarding(null)}
+        onPick={async (targetId) => {
+          const message = forwarding;
+          setForwarding(null);
+          if (await forwardMessage(targetId, message)) toast.success('Message forwarded');
+        }}
+      />
     </div>
   );
 };

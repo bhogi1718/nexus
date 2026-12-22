@@ -11,7 +11,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Emoji reactions
 - [x] Edit a sent message
 - [x] Delete for everyone
-- [ ] Forward a message
+- [x] Forward a message (text)
 - [x] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
 - [x] Search inside a chat
 - [x] Star messages

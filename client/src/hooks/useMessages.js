@@ -428,6 +428,19 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     }
   };
 
+  // Re-encrypted for the other chat: its session, its keys. The server can't
+  // tell it is the same message.
+  const forwardMessage = async (targetId, message) => {
+    try {
+      const wire = await encryptFor(targetId, encodeText(message.content, { forwarded: true }));
+      await sendMessage(targetId, wire, { clientId: newClientId() });
+      return true;
+    } catch (err) {
+      setError(err.message || 'Could not forward the message');
+      return false;
+    }
+  };
+
   const markDeleted = (messageId) => setMessages(prev => prev.map(m => (m._id === messageId
     ? { ...m, deleted: true, content: '', fileUrl: null, fileName: null, replyTo: null, undecryptable: false }
     : m)));
@@ -441,6 +454,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     editing, startEdit, cancelEdit,
     toggleReaction,
     deleteForEveryone,
+    forwardMessage,
     messageInput, setMessageInput,
     loadingMessages,
     loadingOlder,

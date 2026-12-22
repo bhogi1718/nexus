@@ -19,7 +19,7 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 export const MessageContextMenu = ({
   message, isCurrentUser, onClose, onDelete, onDeleteForEveryone, onReply, onEdit, onReact,
-  isStarred, onStar,
+  isStarred, onStar, onForward,
 }) => {
   const toast = useToast();
   const canCopy = Boolean(message.content) && !message.undecryptable && !message.fileUrl;
@@ -63,6 +63,7 @@ export const MessageContextMenu = ({
       )}
       <div className="divide-y divide-border">
         {readable && <Action icon="reply" label="Reply" onClick={() => onReply(message)} />}
+        {readable && !message.fileUrl && <Action icon="forward" label="Forward" onClick={() => onForward(message)} />}
         {readable && <Action icon="star" label={isStarred ? 'Unstar' : 'Star'} onClick={() => onStar(message)} />}
         {readable && isCurrentUser && canCopy && <Action icon="edit" label="Edit" onClick={() => onEdit(message)} />}
         {canCopy && <Action icon="content_copy" label="Copy text" onClick={handleCopy} />}
