@@ -4,6 +4,8 @@ import { IconButton } from './ui/IconButton';
 import { MediaUploader } from './MediaUploader';
 import { usePreferences } from '../context/PreferencesContext';
 import { EMOJI_GROUPS } from '../utils/emoji';
+import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
+import { useToast } from './ui/Toast';
 
 const MAX_HEIGHT_PX = 160;
 
@@ -27,6 +29,12 @@ export const MessageInput = React.forwardRef(({
   const activeGroup = EMOJI_GROUPS.find(g => g.id === emojiGroup) || EMOJI_GROUPS[0];
   const { prefs } = usePreferences();
   const canSend = !disabled && value.trim().length > 0;
+
+  const toast = useToast();
+  const voice = useVoiceRecorder({
+    onRecorded: file => fileInputRef.current?.uploadFile(file),
+    onError: message => toast.error(message),
+  });
 
   React.useImperativeHandle(ref, () => formRef.current);
 
@@ -89,7 +97,7 @@ export const MessageInput = React.forwardRef(({
     <form
       ref={formRef}
       onSubmit={onSubmit}
-      className="px-sm md:px-md pt-sm pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pb-md border-t border-border bg-surface/90 backdrop-blur-md flex-shrink-0"
+      className="relative px-sm md:px-md pt-sm pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:pb-md border-t border-border bg-surface/90 backdrop-blur-md flex-shrink-0"
     >
       {banner && (
         <div className="max-w-reading mx-auto mb-xs flex items-center gap-sm pl-3 pr-1 py-1 rounded-xl bg-surface-sunken border-l-[3px] border-primary">
@@ -175,6 +183,37 @@ export const MessageInput = React.forwardRef(({
           </div>
         </div>
 
+        {voice.recording && (
+          <div className="absolute inset-x-0 bottom-0 top-0 flex items-center gap-sm px-sm md:px-md bg-surface">
+            <IconButton label="Discard recording" variant="danger" onClick={voice.cancel}>
+              <Icon name="delete" className="text-[22px]" />
+            </IconButton>
+            <span className="flex-1 flex items-center gap-2 text-body-md text-content tabular-nums" role="status">
+              <span className="w-2.5 h-2.5 rounded-full bg-danger animate-pulse" />
+              Recording {Math.floor(voice.seconds / 60)}:{String(voice.seconds % 60).padStart(2, '0')}
+            </span>
+            <button
+              type="button"
+              onClick={voice.send}
+              aria-label="Send voice message"
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-primary text-content-on-primary shadow-md"
+            >
+              <Icon name="arrow_upward" className="text-[22px]" />
+            </button>
+          </div>
+        )}
+
+        {/* With nothing typed, the send button becomes the microphone. */}
+        {!canSend && !banner && !disabled ? (
+          <button
+            type="button"
+            onClick={voice.start}
+            aria-label="Record a voice message"
+            className="flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center bg-surface-sunken text-content-secondary hover:text-content active:scale-90 transition-all"
+          >
+            <Icon name="mic" className="text-[22px]" />
+          </button>
+        ) : (
         <button
           type="submit"
           disabled={!canSend}
@@ -187,6 +226,7 @@ export const MessageInput = React.forwardRef(({
         >
           <Icon name="arrow_upward" className="text-[22px]" />
         </button>
+        )}
       </div>
     </form>
   );

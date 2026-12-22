@@ -11,7 +11,7 @@ const opened = new Map();
 const SAFE_MIME_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/gif', 'image/webp',
   'video/mp4', 'video/webm',
-  'audio/mpeg', 'audio/wav', 'audio/ogg',
+  'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/mp4',
   'application/pdf', 'text/plain',
 ]);
 const safeMime = (mime) => (SAFE_MIME_TYPES.has(mime) ? mime : 'application/octet-stream');
