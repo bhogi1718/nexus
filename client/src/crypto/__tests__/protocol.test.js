@@ -166,6 +166,31 @@ describe('Double Ratchet', () => {
     // The stolen snapshot has the old DH ratchet key, so it cannot follow the new chain.
     await expect(open(stolen, after.wire)).rejects.toThrow();
   });
+
+  it('locks out a thief with a copied state after one round trip (post-compromise security)', async () => {
+    let { aliceState: a, bobState: b } = await handshake();
+    const m1 = await seal(a, 'm1');
+    a = m1.next;
+    b = (await open(b, m1.wire)).state;
+
+    const stolen = a; // the attacker copies Alice's device state here
+
+    // Bob's next reply is still readable with the copy: nothing new of Alice's is in it yet.
+    const r1 = await seal(b, 'reply 1');
+    b = r1.next;
+    const thief = await open(stolen, r1.wire);
+    expect(text(thief.plaintext)).toBe('reply 1');
+    a = (await open(a, r1.wire)).state;
+
+    // Alice answers with a ratchet key made after the theft, and Bob replies to it.
+    const m2 = await seal(a, 'm2');
+    a = m2.next;
+    b = (await open(b, m2.wire)).state;
+    const r2 = await seal(b, 'reply 2');
+
+    expect(text((await open(a, r2.wire)).plaintext)).toBe('reply 2');
+    await expect(open(thief.state, r2.wire)).rejects.toThrow();
+  });
 });
 
 describe('envelope', () => {
