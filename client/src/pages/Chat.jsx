@@ -77,6 +77,7 @@ export const Chat = () => {
     toggleReaction,
     deleteForEveryone,
     forwardMessage,
+    sendPoll, vote,
     messageInput,
     loadingMessages,
     loadingOlder,
@@ -240,6 +241,8 @@ export const Chat = () => {
       banner={composerBanner()}
       starred={starred}
       onSetTimer={changeChatSettings}
+      onVote={vote}
+      onCreatePoll={sendPoll}
       onReact={toggleReaction}
       hasMore={hasMore}
       loadingOlder={loadingOlder}

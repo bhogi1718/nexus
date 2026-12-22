@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encodeText, encodeControl, applyPayload, applyControls } from '../payload';
+import { encodeText, encodeControl, encodePoll, applyPayload, applyControls } from '../payload';
 
 const msg = (id, sender, content, at = 0) => applyPayload({ _id: id, sender: { _id: sender }, content, createdAt: at });
 
@@ -29,6 +29,14 @@ describe('message payloads', () => {
     expect(applyControls([base, react('2', 'b', '👍', 1)])[0].reactions).toEqual({ b: '👍' });
     expect(applyControls([base, react('2', 'b', '👍', 1), react('3', 'b', '', 2)])[0].reactions).toEqual({});
     expect(applyControls([base, react('2', 'b', '👍', 1)])).toHaveLength(1);
+  });
+
+  it('counts one ballot per person and ignores options that do not exist', () => {
+    const poll = msg('1', 'a', encodePoll('Tea?', ['Yes', 'No']));
+    const vote = (id, who, choice, at) => msg(id, who, encodeControl('vote', '1', { choice }), at);
+    const [out] = applyControls([poll, vote('2', 'b', [0], 1), vote('3', 'b', [1, 9], 2), vote('4', 'a', [0], 3)]);
+    expect(out.votes).toEqual({ a: [0], b: [1] });
+    expect(out.poll.options).toEqual(['Yes', 'No']);
   });
 
   it('lets only the author edit a message', () => {

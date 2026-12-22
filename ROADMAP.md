@@ -16,7 +16,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Search inside a chat
 - [x] Star messages
 - [x] Voice messages (up to 5 minutes)
-- [ ] Polls
+- [x] Polls
 - [ ] View-once photos
 - [ ] Scheduled messages
 - [ ] Share a contact

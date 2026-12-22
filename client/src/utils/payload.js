@@ -4,7 +4,9 @@
 
 const MESSAGE = 'nexus.msg';
 const CONTROL = 'nexus.control';
+const POLL = 'nexus.poll';
 const PREFIX = '{"t":"nexus.';
+const MAX_OPTIONS = 10;
 const SNIPPET_LENGTH = 140;
 
 export const encodeText = (text, { replyTo, forwarded } = {}) => {
@@ -20,7 +22,9 @@ export const encodeText = (text, { replyTo, forwarded } = {}) => {
   });
 };
 
-/** A change to an earlier message: `react` or `edit`. */
+export const encodePoll = (question, options) => JSON.stringify({ t: POLL, q: question, options });
+
+/** A change to an earlier message: `react`, `edit` or `vote`. */
 export const encodeControl = (op, target, fields) => JSON.stringify({ t: CONTROL, op, target, ...fields });
 
 const parse = (content) => {
@@ -42,6 +46,11 @@ export const applyPayload = (message) => {
       ...(data.re?.id && { replyTo: { id: String(data.re.id), from: String(data.re.from || ''), text: String(data.re.text || '') } }),
       ...(data.fwd && { forwarded: true }),
     };
+  }
+  if (data?.t === POLL && typeof data.q === 'string' && Array.isArray(data.options)) {
+    const options = data.options.slice(0, MAX_OPTIONS).map(String);
+    // `content` is what previews and search see.
+    return { ...message, content: `📊 ${data.q}`, poll: { question: data.q, options } };
   }
   if (data?.t === CONTROL && typeof data.target === 'string') {
     return { ...message, content: '', control: { ...data } };
@@ -75,7 +84,14 @@ export const applyControls = (messages) => {
       if (typeof control.emoji === 'string' && control.emoji) reactions[author] = control.emoji.slice(0, 8);
       else delete reactions[author];
       target.reactions = reactions;
-    } else if (control.op === 'edit' && author === idOf(target.sender) && typeof control.text === 'string') {
+    } else if (control.op === 'vote' && target.poll && Array.isArray(control.choice)) {
+      // One ballot per person; a later one replaces it.
+      const choice = control.choice.filter(i => Number.isInteger(i) && i >= 0 && i < target.poll.options.length);
+      const votes = { ...(target.votes || {}) };
+      if (choice.length) votes[author] = [...new Set(choice)];
+      else delete votes[author];
+      target.votes = votes;
+    } else if (control.op === 'edit' && !target.poll && author === idOf(target.sender) && typeof control.text === 'string') {
       target.content = control.text;
       target.edited = true;
     }

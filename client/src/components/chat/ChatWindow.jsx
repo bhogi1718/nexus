@@ -38,6 +38,8 @@ export const ChatWindow = ({
   onReact,
   starred,
   onSetTimer,
+  onVote,
+  onCreatePoll,
 }) => {
   // Null when closed. Results come from the messages loaded on this device.
   const [search, setSearch] = useState(null);
@@ -245,6 +247,7 @@ export const ChatWindow = ({
                       onJumpTo={jumpTo}
                       onReact={onReact}
                       isStarred={starred?.has(message._id)}
+                      onVote={onVote}
                     />
                   );
                 })}
@@ -283,6 +286,7 @@ export const ChatWindow = ({
           conversationId={conversation?._id}
           onUploadSuccess={onUploadSuccess}
           banner={banner}
+          onCreatePoll={onCreatePoll}
           // Same rule as text: private chats are end-to-end encrypted.
           encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
         />

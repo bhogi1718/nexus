@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
-import { encodeText, encodeControl, applyControls } from '../utils/payload';
+import { encodeText, encodeControl, encodePoll, applyPayload, applyControls } from '../utils/payload';
 import chatAPI from '../services/chatService';
 import { encryptFor as encryptForPeer, noteExpiry, purgeExpiredText } from '../crypto/sessionManager';
 import {
@@ -189,7 +189,9 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     let wireContent;
     try {
       // An encrypted file's message text is its descriptor (key, real name and type).
-      wireContent = await encryptFor(conversationId, media?.descriptor || encodeText(plaintext, extras));
+      wireContent = await encryptFor(conversationId, media?.descriptor || (extras.poll
+        ? encodePoll(extras.poll.question, extras.poll.options)
+        : encodeText(plaintext, extras)));
     } catch (err) {
       console.error('Encryption error:', err);
       setError('This message could not be encrypted, so it was not sent.');
@@ -235,6 +237,13 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
       setError(err.message || 'Message not sent. Tap Retry to try again.');
     }
   };
+
+  const sendPoll = (question, options) => {
+    const { content, poll } = applyPayload({ content: encodePoll(question, options) });
+    return sendContent(content, null, null, { poll });
+  };
+
+  const vote = (message, choice) => sendControl('vote', message._id, { choice });
 
   /** Sends a reaction or edit: encrypted like a message, shown on its target. */
   const sendControl = async (op, target, fields) => {
@@ -316,9 +325,9 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
 
   const retryMessage = async (failedMessage) => {
     setMessages(prev => prev.filter(m => m.clientId !== failedMessage.clientId));
-    const { replyTo, forwarded } = failedMessage;
+    const { replyTo, forwarded, poll } = failedMessage;
     await sendContent(failedMessage.content, failedMessage.media || null, null,
-      { ...(replyTo && { replyTo }), ...(forwarded && { forwarded }) });
+      { ...(replyTo && { replyTo }), ...(forwarded && { forwarded }), ...(poll && { poll }) });
   };
 
   // One "typing" event per burst, then "stopped" after a pause — not one per keystroke.
@@ -472,6 +481,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     toggleReaction,
     deleteForEveryone,
     forwardMessage,
+    sendPoll, vote,
     messageInput, setMessageInput,
     loadingMessages,
     loadingOlder,
