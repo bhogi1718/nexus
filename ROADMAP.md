@@ -13,8 +13,8 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Delete for everyone
 - [ ] Forward a message
 - [x] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
-- [ ] Search inside a chat
-- [ ] Star messages
+- [x] Search inside a chat
+- [x] Star messages
 - [ ] Voice messages
 - [ ] Polls
 - [ ] View-once photos

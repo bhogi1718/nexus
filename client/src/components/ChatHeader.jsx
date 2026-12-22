@@ -4,7 +4,7 @@ import { Icon } from './ui/Icon';
 import { IconButton } from './ui/IconButton';
 import { presenceLabel } from '../utils/time';
 
-export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = false, displayName, onOpenInfo }) => {
+export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = false, displayName, onOpenInfo, onSearch }) => {
   if (!conversation) return null;
 
   const isGroup = conversation.type === 'group';
@@ -61,6 +61,12 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
         <Icon name="lock" className="text-[14px]" />
         Encrypted
       </span>
+
+      {onSearch && (
+        <IconButton label="Search in chat" onClick={onSearch}>
+          <Icon name="search" className="text-[22px]" />
+        </IconButton>
+      )}
 
       {onClose && (
         <IconButton label="Close conversation" onClick={onClose} className="hidden md:flex">

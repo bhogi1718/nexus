@@ -7,6 +7,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useConversations } from '../hooks/useConversations';
 import { useMessages } from '../hooks/useMessages';
 import { useChatSocket } from '../hooks/useChatSocket';
+import { useStarred } from '../hooks/useStarred';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { MessageContextMenu } from '../components/MessageContextMenu';
 import { EmptyState } from '../components/EmptyState';
@@ -30,6 +31,7 @@ export const Chat = () => {
   const { theme, toggleTheme } = useTheme();
   const { prefs } = usePreferences();
   const toast = useToast();
+  const { starred, toggleStar } = useStarred(user?.id);
   const isDesktop = useMediaQuery('(min-width: 768px)');
   // Wide enough to show contact info beside the chat instead of over it.
   const isWide = useMediaQuery('(min-width: 1280px)');
@@ -213,6 +215,7 @@ export const Chat = () => {
       onUploadSuccess={handleMediaUploadSuccess}
       onOpenInfo={setInfoUserId}
       banner={composerBanner()}
+      starred={starred}
       onReact={toggleReaction}
       hasMore={hasMore}
       loadingOlder={loadingOlder}
@@ -423,6 +426,8 @@ export const Chat = () => {
           onReply={startReply}
           onEdit={startEdit}
           onReact={toggleReaction}
+          isStarred={starred.has(contextMenu._id)}
+          onStar={(message) => { toggleStar(message._id); setContextMenu(null); }}
         />
       )}
     </div>

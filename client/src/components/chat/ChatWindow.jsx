@@ -9,6 +9,7 @@ import { EmptyState } from '../EmptyState';
 import { DateSeparator } from './DateSeparator';
 import { KeyChangeBanner } from './KeyChangeBanner';
 import { buildMessageTimeline } from '../../utils/messageGrouping';
+import { searchMessages } from '../../utils/search';
 
 const NEAR_BOTTOM_THRESHOLD_PX = 150;
 
@@ -35,7 +36,10 @@ export const ChatWindow = ({
   dragDrop, // { isDragging, onDragEnter, onDragLeave, onDragOver, onDrop } — desktop only
   banner,
   onReact,
+  starred,
 }) => {
+  // Null when closed. Results come from the messages loaded on this device.
+  const [search, setSearch] = useState(null);
   const messagesContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -47,6 +51,7 @@ export const ChatWindow = ({
 
   // Switching conversations: jump to bottom instantly and reset scroll tracking.
   useEffect(() => {
+    setSearch(null);
     isNearBottomRef.current = true;
     lastMessageIdRef.current = null;
     setShowNewMessagesPill(false);
@@ -95,7 +100,11 @@ export const ChatWindow = ({
     setShowNewMessagesPill(false);
   };
 
-  const timeline = buildMessageTimeline(messages);
+  const filtering = Boolean(search && (search.query.trim() || search.starredOnly));
+  const results = filtering
+    ? searchMessages(messages, { query: search.query, starred: search.starredOnly ? starred : null })
+    : null;
+  const timeline = buildMessageTimeline(results || messages);
   const byId = new Map(messages.map(m => [m._id, m]));
 
   // A quote shows the original as it is now; the copy inside the reply is only
@@ -132,7 +141,34 @@ export const ChatWindow = ({
         isTyping={typingUsers.length > 0}
         displayName={displayName}
         onOpenInfo={onOpenInfo}
+        onSearch={() => setSearch(current => (current ? null : { query: '', starredOnly: false }))}
       />
+
+      {search && (
+        <div className="flex-shrink-0 flex items-center gap-sm px-sm md:px-md py-2 border-b border-border bg-surface">
+          <input
+            type="search"
+            autoFocus
+            value={search.query}
+            onChange={e => setSearch({ ...search, query: e.target.value })}
+            onKeyDown={e => e.key === 'Escape' && setSearch(null)}
+            placeholder="Search in this chat"
+            aria-label="Search in this chat"
+            className="flex-1 min-w-0 rounded-full bg-surface-sunken px-md py-1.5 text-body-md text-content focus:outline-none focus:ring-2 focus:ring-accent"
+          />
+          <button
+            type="button"
+            aria-pressed={search.starredOnly}
+            onClick={() => setSearch({ ...search, starredOnly: !search.starredOnly })}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-border text-caption font-semibold text-content-secondary aria-pressed:bg-surface-accent aria-pressed:text-content"
+          >
+            <Icon name="star" className="text-[16px]" /> Starred
+          </button>
+          <span role="status" className="text-caption text-content-muted tabular-nums">
+            {results ? `${results.length} found` : ''}
+          </span>
+        </div>
+      )}
 
       {peer && <KeyChangeBanner peer={peer} name={displayName(peer)} onVerify={onOpenInfo} />}
 
@@ -167,6 +203,8 @@ export const ChatWindow = ({
               </div>
             ) : messages.length === 0 ? (
               <EmptyState type="noMessages" />
+            ) : results && results.length === 0 && !hasMore ? (
+              <p className="m-auto text-body-md text-content-muted">No matching messages</p>
             ) : (
               <div className="mt-auto">
                 {hasMore && (
@@ -204,10 +242,11 @@ export const ChatWindow = ({
                       quoted={quoteFor(message.replyTo)}
                       onJumpTo={jumpTo}
                       onReact={onReact}
+                      isStarred={starred?.has(message._id)}
                     />
                   );
                 })}
-                {typingUsers.length > 0 && <TypingIndicator />}
+                {!results && typingUsers.length > 0 && <TypingIndicator />}
               </div>
             )}
             <div ref={messagesEndRef} />

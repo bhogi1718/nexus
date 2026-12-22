@@ -27,6 +27,7 @@ export const MessageBubble = ({
   quoted,
   onJumpTo,
   onReact,
+  isStarred = false,
 }) => {
   const timerRef = useRef(null);
   const [isPressed, setIsPressed] = useState(false);
@@ -136,6 +137,7 @@ export const MessageBubble = ({
 
         <span className={`mt-0.5 flex items-center gap-1 text-[11px] tabular-nums
           ${isCurrentUser ? 'justify-end text-content-on-primary/80' : 'text-content-muted'}`}>
+          {isStarred && !message.deleted && <Icon name="star" filled className="text-[12px]" />}
           {message.edited && !message.deleted && <span>Edited</span>}
           {failed ? 'Not sent' : time}
           {status && <MessageStatus status={status} onBubble />}
