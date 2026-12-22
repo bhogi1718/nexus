@@ -5,6 +5,19 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { MessageStatus, messageStatus } from '../MessageStatus';
+import { Modal } from '../ui/Modal';
+
+const Option = ({ icon, label, onClick, danger = false }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`w-full px-md py-3.5 flex items-center gap-sm text-left text-title-sm
+      ${danger ? 'text-danger hover:bg-danger-subtle' : 'text-content hover:bg-surface-sunken'}`}
+  >
+    <Icon name={icon} className="text-[22px]" />
+    {label}
+  </button>
+);
 
 // Compact relative time: 14:02 today, "Yesterday", "Tue", then a date.
 const formatTimestamp = (value) => {
@@ -29,20 +42,23 @@ export const ConversationListItem = ({
   isUnknown,
   onClick,
   onDelete,
+  onSettings,
   currentUserId,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const change = (changes) => { setShowOptions(false); onSettings?.(changes); };
   const pressTimer = useRef(null);
   const longPressed = useRef(false);
   const unread = conversation.unreadCount || 0;
 
-  // Touch: long-press opens the delete prompt (the hover button is desktop-only).
+  // Long-press or right-click opens the chat's options.
   const onPointerDown = (e) => {
     if (!onDelete || e.pointerType !== 'touch') return;
     longPressed.current = false;
     pressTimer.current = setTimeout(() => {
       longPressed.current = true;
-      setConfirmDelete(true);
+      setShowOptions(true);
     }, 500);
   };
   const cancelPress = () => clearTimeout(pressTimer.current);
@@ -57,7 +73,7 @@ export const ConversationListItem = ({
   const handleContextMenu = (e) => {
     if (!onDelete) return;
     e.preventDefault();
-    setConfirmDelete(true);
+    setShowOptions(true);
   };
   const hasUnread = unread > 0;
 
@@ -107,6 +123,8 @@ export const ConversationListItem = ({
               <span className={`truncate text-title-sm ${hasUnread ? 'text-content font-bold' : 'text-content'}`}>
                 {name}
               </span>
+              {conversation.muted && <Icon name="notifications_off" className="text-[14px] text-content-muted flex-shrink-0" />}
+              {conversation.pinned && <Icon name="keep" className="text-[14px] text-content-muted flex-shrink-0" />}
               {isUnknown && (
                 <span className="px-1.5 py-0.5 bg-surface-sunken text-content-muted text-[10px] font-semibold rounded-full flex-shrink-0 uppercase tracking-wide">
                   New
@@ -136,16 +154,24 @@ export const ConversationListItem = ({
 
         {onDelete && (
           <IconButton
-            label={`Delete conversation with ${name}`}
-            onClick={(e) => { e.stopPropagation(); setConfirmDelete(true); }}
-            variant="danger"
+            label={`Options for chat with ${name}`}
+            onClick={(e) => { e.stopPropagation(); setShowOptions(true); }}
             size="sm"
             className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 focus-visible:opacity-100 md:group-hover:opacity-100 transition-opacity duration-fast"
           >
-            <Icon name="delete" className="text-[18px]" />
+            <Icon name="more_vert" className="text-[18px]" />
           </IconButton>
         )}
       </div>
+
+      <Modal isOpen={showOptions} onClose={() => setShowOptions(false)} label={`Chat with ${name}`} padded={false}>
+        <div className="divide-y divide-border">
+          <Option icon="keep" label={conversation.pinned ? 'Unpin chat' : 'Pin chat'} onClick={() => change({ pinned: !conversation.pinned })} />
+          <Option icon="notifications_off" label={conversation.muted ? 'Unmute' : 'Mute notifications'} onClick={() => change({ muted: !conversation.muted })} />
+          <Option icon="archive" label={conversation.archived ? 'Unarchive' : 'Archive chat'} onClick={() => change({ archived: !conversation.archived })} />
+          <Option icon="delete" label="Delete chat" danger onClick={() => { setShowOptions(false); setConfirmDelete(true); }} />
+        </div>
+      </Modal>
 
       <ConfirmDialog
         isOpen={confirmDelete}

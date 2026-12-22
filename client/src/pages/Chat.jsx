@@ -19,7 +19,8 @@ import { ContactsPanel } from '../components/chat/ContactsPanel';
 import { ContactInfoPanel } from '../components/chat/ContactInfoPanel';
 import { SettingsPanel } from '../components/chat/SettingsPanel';
 import { SearchResultItem } from '../components/chat/SearchResultItem';
-import { ConversationListItem } from '../components/chat/ConversationListItem';
+import { ChatList } from '../components/chat/ChatList';
+import chatAPI from '../services/chatService';
 import { Icon } from '../components/ui/Icon';
 import { IconButton } from '../components/ui/IconButton';
 import { Avatar } from '../components/ui/Avatar';
@@ -144,6 +145,19 @@ export const Chat = () => {
   const closeChat = () => {
     setInfoUserId(null);
     handleCloseChat();
+  };
+
+  // Shown at once; put back if the server refuses.
+  const changeChatSettings = async (conversationId, changes) => {
+    const apply = (values) => setConversations(prev => prev.map(c => (c._id === conversationId ? { ...c, ...values } : c)));
+    const before = conversations.find(c => c._id === conversationId);
+    apply(changes);
+    try {
+      await chatAPI.updateConversationSettings(conversationId, changes);
+    } catch (err) {
+      apply(Object.fromEntries(Object.keys(changes).map(k => [k, before?.[k]])));
+      setError(err.response?.data?.message || 'Could not update the chat');
+    }
   };
 
   const deleteChat = async (conversationId) => {
@@ -300,6 +314,7 @@ export const Chat = () => {
             onSelectConversation={openChat}
             onStartConversation={startConversation}
             onDeleteConversation={deleteChat}
+            onChatSettings={changeChatSettings}
             getConversationName={getConversationName}
             loadingContacts={loadingContacts}
             contacts={contacts}
@@ -340,18 +355,15 @@ export const Chat = () => {
                       <EmptyState type="noConversations" onAction={() => { setActiveTab('contacts'); loadContacts(); }} />
                     ) : (
                       <div className="flex-1 overflow-y-auto">
-                        {conversations.map(conversation => (
-                          <ConversationListItem
-                            key={conversation._id}
-                            conversation={conversation}
-                            isSelected={false}
-                            name={getConversationName(conversation)}
-                            isUnknown={isUnknownSender(conversation)}
-                            onClick={() => openChat(conversation._id)}
-                            currentUserId={user?.id}
-                            onDelete={() => deleteChat(conversation._id)}
-                          />
-                        ))}
+                        <ChatList
+                          conversations={conversations}
+                          getConversationName={getConversationName}
+                          isUnknownSender={isUnknownSender}
+                          onSelect={openChat}
+                          onDelete={deleteChat}
+                          onSettings={changeChatSettings}
+                          currentUserId={user?.id}
+                        />
                       </div>
                     )}
                   </div>

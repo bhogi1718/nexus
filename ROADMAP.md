@@ -24,9 +24,9 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [ ] Link previews made on the sender's device
 
 ## Chats
-- [ ] Pin chats
-- [ ] Archive chats
-- [ ] Mute notifications
+- [x] Pin chats
+- [x] Archive chats
+- [x] Mute notifications
 - [ ] Disappearing messages
 - [ ] Export a chat
 - [ ] Chat lock (PIN on this device)

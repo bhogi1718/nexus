@@ -56,6 +56,9 @@ const formatConversation = (conversation, viewerId, usersById, lastMessage) => (
     ? formatMessage(lastMessage, viewerId, usersById)
     : null,
   lastMessageAt: conversation.lastMessageAt,
+  pinned: (conversation.pinnedBy || []).includes(viewerId),
+  archived: (conversation.archivedBy || []).includes(viewerId),
+  muted: (conversation.mutedBy || []).includes(viewerId),
   createdBy: conversation.createdBy,
   createdAt: conversation.createdAt,
 });
@@ -175,6 +178,38 @@ export const markConversationRead = async (req, res) => {
     res.status(200).json({ message: 'Conversation marked as read', updated });
   } catch (error) {
     sendError(res, error, 'Mark conversation read error');
+  }
+};
+
+const SETTINGS = { pinned: 'pinnedBy', archived: 'archivedBy', muted: 'mutedBy' };
+
+export const updateConversationSettings = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const userId = req.userId;
+    const conversation = await Conversation.findById(conversationId);
+    if (!conversation || !isParticipant(conversation, userId)) {
+      return res.status(404).json({ message: 'Conversation not found' });
+    }
+
+    const updates = {};
+    for (const [name, field] of Object.entries(SETTINGS)) {
+      if (typeof req.body?.[name] !== 'boolean') continue;
+      const others = (conversation[field] || []).filter(id => id !== userId);
+      updates[field] = req.body[name] ? [...others, userId] : others;
+    }
+    if (!Object.keys(updates).length) {
+      return res.status(400).json({ message: 'Nothing to change' });
+    }
+    await Conversation.update(conversationId, updates);
+    // The person's other tabs follow along.
+    emitToUser(userId, 'conversation:settings', {
+      conversationId,
+      ...Object.fromEntries(Object.entries(req.body).filter(([k, v]) => SETTINGS[k] && typeof v === 'boolean')),
+    });
+    res.status(200).json({ message: 'Chat updated' });
+  } catch (error) {
+    sendError(res, error, 'Update conversation settings error');
   }
 };
 

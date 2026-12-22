@@ -12,6 +12,10 @@ const conversationSchema = new mongoose.Schema({
   lastMessageAt: { type: String, default: () => new Date().toISOString() },
   createdBy: { type: String, default: null },
   deletedFor: { type: [String], default: [] },
+  // Each person's own view of the chat.
+  pinnedBy: { type: [String], default: [] },
+  archivedBy: { type: [String], default: [] },
+  mutedBy: { type: [String], default: [] },
   createdAt: { type: String, default: () => new Date().toISOString() },
   updatedAt: { type: String, default: () => new Date().toISOString() }
 }, { versionKey: false });

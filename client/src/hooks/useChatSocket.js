@@ -132,7 +132,7 @@ export const useChatSocket = ({
           return;
         }
         const countsAsUnread = !fromMe && !(isOpen && isVisible());
-        if (!fromMe) notifyDesktop(dec, known);
+        if (!fromMe && !known.muted) notifyDesktop(dec, known);
 
         setConversations(prev => {
           const conv = prev.find(c => String(c._id) === String(raw.conversation));
@@ -159,6 +159,11 @@ export const useChatSocket = ({
             ? { ...c, lastMessage: applyStatus(c.lastMessage, update) }
             : c
         )));
+      }),
+
+      // Pinned, muted or archived from another of my tabs.
+      subscribe('conversation:settings', ({ conversationId, ...changes }) => {
+        setConversations(prev => prev.map(c => (c._id === conversationId ? { ...c, ...changes } : c)));
       }),
 
       // Someone deleted one of their messages for everyone.

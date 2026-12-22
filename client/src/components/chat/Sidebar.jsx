@@ -4,7 +4,7 @@ import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
 import { SkeletonList } from '../ui/Skeleton';
 import { TextField } from '../ui/TextField';
-import { ConversationListItem } from './ConversationListItem';
+import { ChatList } from './ChatList';
 import { SearchResultItem } from './SearchResultItem';
 import { AddContactForm } from './AddContactForm';
 import { ContactListItem } from './ContactListItem';
@@ -28,6 +28,7 @@ export const Sidebar = ({
   onSelectConversation,
   onStartConversation,
   onDeleteConversation,
+  onChatSettings,
   getConversationName,
   isUnknownSender,
   loadingContacts,
@@ -101,18 +102,16 @@ export const Sidebar = ({
         ) : conversations.length === 0 ? (
           <EmptyState type="noConversations" onAction={() => setShowAddContact(true)} />
         ) : (
-          conversations.map(conversation => (
-            <ConversationListItem
-              key={conversation._id}
-              conversation={conversation}
-              isSelected={selectedConversation === conversation._id}
-              name={getConversationName(conversation)}
-              isUnknown={isUnknownSender(conversation)}
-              onClick={() => onSelectConversation(conversation._id)}
-              onDelete={() => onDeleteConversation(conversation._id)}
-              currentUserId={user?.id}
-            />
-          ))
+          <ChatList
+            conversations={conversations}
+            selectedConversation={selectedConversation}
+            getConversationName={getConversationName}
+            isUnknownSender={isUnknownSender}
+            onSelect={onSelectConversation}
+            onDelete={onDeleteConversation}
+            onSettings={onChatSettings}
+            currentUserId={user?.id}
+          />
         )}
       </div>
 

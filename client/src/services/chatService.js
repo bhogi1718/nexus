@@ -10,6 +10,9 @@ export const chatAPI = {
   getConversationDetails: (conversationId) => api.get(`/chat/conversation/${seg(conversationId)}`),
   deleteConversation: (conversationId) => api.delete(`/chat/conversation/${seg(conversationId)}`),
 
+  updateConversationSettings: (conversationId, changes) =>
+    api.put(`/chat/conversation/${seg(conversationId)}/settings`, changes),
+
   // Messages — newest `limit` messages, or older ones before an ISO timestamp.
   getMessages: (conversationId, { limit = 50, before } = {}) =>
     api.get(`/chat/conversation/${seg(conversationId)}/messages`, { params: { limit, before } }),

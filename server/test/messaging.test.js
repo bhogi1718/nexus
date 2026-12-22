@@ -59,3 +59,17 @@ test('only the author can delete a message for everyone, and its content goes', 
   assert.equal(history.body.messages[0].deleted, true);
   assert.equal(history.body.messages[0].content, '');
 });
+
+test('pin, mute and archive belong to one person only', async () => {
+  const { alice, bob, conversationId } = await server.pair('Jan', 'Kim');
+  const url = `/chat/conversation/${conversationId}/settings`;
+  assert.equal((await server.request(alice, 'PUT', url, { pinned: true, muted: true })).status, 200);
+
+  const mine = (await server.request(alice, 'GET', '/chat/conversations')).body.conversations[0];
+  const theirs = (await server.request(bob, 'GET', '/chat/conversations')).body.conversations[0];
+  assert.deepEqual([mine.pinned, mine.muted, mine.archived], [true, true, false]);
+  assert.deepEqual([theirs.pinned, theirs.muted, theirs.archived], [false, false, false]);
+
+  const eve = await server.signup('Mallory');
+  assert.equal((await server.request(eve, 'PUT', url, { pinned: true })).status, 404);
+});
