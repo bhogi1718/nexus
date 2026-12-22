@@ -233,6 +233,7 @@ export const Chat = () => {
       onOpenInfo={setInfoUserId}
       banner={composerBanner()}
       starred={starred}
+      onSetTimer={changeChatSettings}
       onReact={toggleReaction}
       hasMore={hasMore}
       loadingOlder={loadingOlder}

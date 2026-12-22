@@ -6,6 +6,7 @@ import { verifyAccessToken, assertTokenCurrent } from './tokenService.js';
 import { addConnection, removeConnection, emitToUser } from './socketRegistry.js';
 import { lastSeenEnabled } from './privacy.js';
 import { notifyDelivered, readConversation } from './receipts.js';
+import { expiryFor } from './expiry.js';
 
 // --- rate limiting -----------------------------------------------------------
 
@@ -84,6 +85,7 @@ const toWire = (message, sender, clientId) => {
     content: message.content,
     type: message.type,
     isControl: message.isControl || false,
+    expiresAt: message.expiresAt || null,
     createdAt: message.createdAt,
     deliveredTo: message.deliveredTo || [],
     readBy: [],
@@ -222,6 +224,7 @@ export const registerRealtime = (io) => {
           type: MESSAGE_TYPES.has(type) ? type : 'text',
           content: sanitizeMessage(content),
           isControl,
+          expiresAt: expiryFor(conversation),
           ...attachment,
         });
 
@@ -238,7 +241,7 @@ export const registerRealtime = (io) => {
         const sender = await User.findById(userId);
         const wire = toWire(message, sender, typeof clientId === 'string' ? clientId.slice(0, 64) : undefined);
 
-        reply({ success: true, messageId: message.messageId, createdAt: message.createdAt });
+        reply({ success: true, messageId: message.messageId, createdAt: message.createdAt, expiresAt: message.expiresAt || null });
 
         io.to(`conversation:${conversationId}`).emit('message:receive', wire);
         // Every participant's personal room, the sender included, so their other

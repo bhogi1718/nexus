@@ -6,6 +6,7 @@ import { sanitizeMessage } from '../services/sanitizationService.js';
 import { visiblePresence, visibleReadBy } from '../services/privacy.js';
 import { notifyRead, readConversation } from '../services/receipts.js';
 import { emitToUser } from '../services/socketRegistry.js';
+import { DISAPPEAR_OPTIONS, expiryFor } from '../services/expiry.js';
 
 // --- formatting --------------------------------------------------------------
 
@@ -32,6 +33,7 @@ const formatMessage = (message, viewerId, usersById) => message ? {
   content: message.content,
   isControl: message.isControl || false,
   deleted: message.deleted || false,
+  expiresAt: message.expiresAt || null,
   fileUrl: message.fileUrl,
   fileName: message.fileName,
   fileSize: message.fileSize,
@@ -52,7 +54,9 @@ const formatConversation = (conversation, viewerId, usersById, lastMessage) => (
     .map(id => formatUser(usersById.get(id), usersById.get(viewerId)))
     .filter(Boolean),
   admin: conversation.admin,
+  disappearAfter: conversation.disappearAfter || 0,
   lastMessage: lastMessage && !(lastMessage.deletedFor || []).includes(viewerId)
+    && !(lastMessage.expiresAt && lastMessage.expiresAt <= new Date().toISOString())
     ? formatMessage(lastMessage, viewerId, usersById)
     : null,
   lastMessageAt: conversation.lastMessageAt,
@@ -198,10 +202,20 @@ export const updateConversationSettings = async (req, res) => {
       const others = (conversation[field] || []).filter(id => id !== userId);
       updates[field] = req.body[name] ? [...others, userId] : others;
     }
+    const timer = req.body?.disappearAfter;
+    if (timer !== undefined && !DISAPPEAR_OPTIONS.includes(timer)) {
+      return res.status(400).json({ message: 'Unsupported timer' });
+    }
+    if (timer !== undefined) updates.disappearAfter = timer;
     if (!Object.keys(updates).length) {
       return res.status(400).json({ message: 'Nothing to change' });
     }
     await Conversation.update(conversationId, updates);
+    // The timer is shared, so the other person hears about it too.
+    if (timer !== undefined) {
+      conversation.participants.forEach(p =>
+        emitToUser(p, 'conversation:settings', { conversationId, disappearAfter: timer }));
+    }
     // The person's other tabs follow along.
     emitToUser(userId, 'conversation:settings', {
       conversationId,
@@ -298,6 +312,7 @@ export const sendMessage = async (req, res) => {
       sender: req.userId,
       type: 'text',
       content: sanitizeMessage(content),
+      expiresAt: expiryFor(conversation),
     });
 
     await Conversation.update(conversationId, {

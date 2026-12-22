@@ -13,6 +13,8 @@ const conversationSchema = new mongoose.Schema({
   createdBy: { type: String, default: null },
   deletedFor: { type: [String], default: [] },
   // Each person's own view of the chat.
+  // Seconds a new message lives; 0 keeps messages. Applies to everyone.
+  disappearAfter: { type: Number, default: 0 },
   pinnedBy: { type: [String], default: [] },
   archivedBy: { type: [String], default: [] },
   mutedBy: { type: [String], default: [] },

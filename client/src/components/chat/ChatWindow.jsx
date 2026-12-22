@@ -37,6 +37,7 @@ export const ChatWindow = ({
   banner,
   onReact,
   starred,
+  onSetTimer,
 }) => {
   // Null when closed. Results come from the messages loaded on this device.
   const [search, setSearch] = useState(null);
@@ -141,6 +142,7 @@ export const ChatWindow = ({
         isTyping={typingUsers.length > 0}
         displayName={displayName}
         onOpenInfo={onOpenInfo}
+        onSetTimer={onSetTimer && (value => onSetTimer(conversation._id, { disappearAfter: value }))}
         onSearch={() => setSearch(current => (current ? null : { query: '', starredOnly: false }))}
       />
 

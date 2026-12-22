@@ -87,7 +87,7 @@ export const ConversationListItem = ({
   const isOnline = Boolean(otherParticipant?.isOnline);
 
   let preview;
-  if (!last) preview = 'No messages yet';
+  if (!last || (last.expiresAt && new Date(last.expiresAt) <= new Date())) preview = 'No messages yet';
   else if (last.deleted) preview = 'This message was deleted';
   else if (last.undecryptable) preview = 'Encrypted message';
   else if (isMedia) preview = last.fileName || 'Attachment';

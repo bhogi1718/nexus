@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import mongoose from 'mongoose';
 import { io } from 'socket.io-client';
 
 const serverDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,5 +104,12 @@ export async function startServer(port = 5099, env = {}) {
     await mongo.stop();
   };
 
-  return { base, request, signup, connect, next, emit, pair, stop };
+  // Moves a message's expiry into the past, rather than waiting a day.
+  const expire = async (messageId) => {
+    const db = await mongoose.createConnection(mongo.getUri('nexus-test')).asPromise();
+    await db.collection('messages').updateOne({ messageId }, { $set: { expiresAt: new Date(Date.now() - 1000).toISOString() } });
+    await db.close();
+  };
+
+  return { base, request, signup, connect, next, emit, pair, expire, stop };
 }

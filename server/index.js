@@ -21,6 +21,7 @@ import { setIO } from './services/socketRegistry.js';
 import { registerRealtime } from './services/realtime.js';
 import { connectDB, isDBConnected } from './services/db.js';
 import { requestLogger } from './middleware/logging.js';
+import { startExpirySweep } from './services/expiry.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const requiredEnvVars = [
@@ -174,6 +175,7 @@ app.use((req, res) => {
 });
 
 registerRealtime(io);
+startExpirySweep();
 
 const PORT = process.env.PORT || 5000;
 

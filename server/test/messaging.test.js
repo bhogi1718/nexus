@@ -73,3 +73,21 @@ test('pin, mute and archive belong to one person only', async () => {
   const eve = await server.signup('Mallory');
   assert.equal((await server.request(eve, 'PUT', url, { pinned: true })).status, 404);
 });
+
+test('disappearing messages get an expiry and vanish once past it', async () => {
+  const { alice, bob, conversationId } = await server.pair('Lee', 'Mia');
+  const url = `/chat/conversation/${conversationId}/settings`;
+  assert.equal((await server.request(alice, 'PUT', url, { disappearAfter: 5 })).status, 400);
+  assert.equal((await server.request(alice, 'PUT', url, { disappearAfter: 86400 })).status, 200);
+
+  const a = await server.connect(alice);
+  const ack = await server.emit(a, 'message:send', { conversationId, content: 'soon gone' });
+  const lifetime = new Date(ack.expiresAt) - new Date(ack.createdAt);
+  assert.ok(Math.abs(lifetime - 86400000) < 5000);
+
+  await server.expire(ack.messageId);
+  const history = await server.request(bob, 'GET', `/chat/conversation/${conversationId}/messages`);
+  assert.equal(history.body.messages.length, 0);
+  const list = await server.request(bob, 'GET', '/chat/conversations');
+  assert.equal(list.body.conversations[0].unreadCount, 0);
+});

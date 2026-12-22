@@ -1,7 +1,7 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import { encodeText, encodeControl, applyControls } from '../utils/payload';
 import chatAPI from '../services/chatService';
-import { encryptFor as encryptForPeer } from '../crypto/sessionManager';
+import { encryptFor as encryptForPeer, noteExpiry, purgeExpiredText } from '../crypto/sessionManager';
 import {
   joinConversation,
   leaveConversation,
@@ -40,7 +40,23 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
   const [replyingTo, setReplyingTo] = useState(null);
   const [editing, setEditing] = useState(null);
   // What's on screen: reactions and edits folded into the messages they change.
-  const visibleMessages = useMemo(() => applyControls(messages), [messages]);
+  // `clock` advances while something on screen is due to disappear.
+  const [clock, setClock] = useState(() => Date.now());
+  const visibleMessages = useMemo(
+    () => applyControls(messages).filter(m => !m.expiresAt || new Date(m.expiresAt).getTime() > clock),
+    [messages, clock]
+  );
+  const hasTimed = messages.some(m => m.expiresAt);
+
+  useEffect(() => { purgeExpiredText().catch(() => {}); }, []);
+  useEffect(() => {
+    if (!hasTimed) return undefined;
+    const timer = setInterval(() => {
+      setClock(Date.now());
+      purgeExpiredText().catch(() => {});
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [hasTimed]);
 
   const typingTimeoutRef = useRef(null);
   const isTypingRef = useRef(false);
@@ -207,7 +223,8 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
 
     try {
       const ack = await sendMessage(conversationId, wireContent, { clientId, media });
-      setMessages(prev => confirmSent(prev, clientId, { _id: ack.messageId, createdAt: ack.createdAt }));
+      if (ack.expiresAt) noteExpiry(wireContent, ack.expiresAt).catch(() => {});
+      setMessages(prev => confirmSent(prev, clientId, { _id: ack.messageId, createdAt: ack.createdAt, expiresAt: ack.expiresAt }));
       setConversations(prev => prev.map(c => (c._id === conversationId
         ? { ...c, lastMessage: { ...optimistic, _id: ack.messageId, status: 'sent' }, lastMessageAt: ack.createdAt }
         : c)));

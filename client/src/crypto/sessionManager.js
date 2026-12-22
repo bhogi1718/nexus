@@ -14,6 +14,7 @@ import {
 } from './envelope';
 import { hmac, toHex, utf8, equalBytes, toBase64, fromBase64 } from './primitives';
 import {
+  saveExpiry, purgeExpired,
   loadIdentity,
   saveIdentity,
   loadSession,
@@ -304,6 +305,10 @@ export const encryptFor = (peerId, plaintext) => serial(peerId, async () => {
   await savePlaintext(await sha256Hex(envelope), plaintext);
   return envelope;
 });
+
+/** Notes that the cached text of this envelope must not outlive `expiresAt`. */
+export const noteExpiry = async (envelopeText, expiresAt) => saveExpiry(await sha256Hex(envelopeText), expiresAt);
+export const purgeExpiredText = () => purgeExpired();
 
 /** Plaintext for an envelope this device already opened or sent, if any. */
 export const cachedPlaintext = async (envelopeText) => loadPlaintext(await sha256Hex(envelopeText));

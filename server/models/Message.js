@@ -11,6 +11,8 @@ const messageSchema = new mongoose.Schema({
   // one instead of appearing in the chat, so it isn't unread or previewed.
   isControl: { type: Boolean, default: false },
   deleted: { type: Boolean, default: false },
+  // Set when the chat has disappearing messages on.
+  expiresAt: { type: String, default: null, index: true },
   fileUrl: { type: String, default: null },
   fileName: { type: String, default: null },
   fileSize: { type: Number, default: null },
@@ -25,6 +27,9 @@ const messageSchema = new mongoose.Schema({
 messageSchema.index({ conversationId: 1, createdAt: -1 });
 
 const MessageModel = mongoose.model('Message', messageSchema);
+
+// Not yet expired. Applied wherever messages are shown or counted.
+const live = () => ({ $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date().toISOString() } }] });
 
 const toPlain = (doc) => {
   if (!doc) return null;
@@ -60,7 +65,7 @@ export class Message {
    * display. `before` (an ISO timestamp) pages back through older history.
    */
   static async findRecent(conversationId, viewerId, limit = 50, before = null) {
-    const query = { conversationId, deletedFor: { $ne: viewerId } };
+    const query = { conversationId, deletedFor: { $ne: viewerId }, ...live() };
     if (before) query.createdAt = { $lt: before };
     const docs = await MessageModel.find(query).sort({ createdAt: -1 }).limit(limit + 1);
     const hasMore = docs.length > limit;
@@ -80,8 +85,18 @@ export class Message {
       sender: { $ne: userId },
       deletedFor: { $ne: userId },
       isControl: { $ne: true },
-      'readBy.user': { $ne: userId }
+      'readBy.user': { $ne: userId },
+      ...live()
     });
+  }
+
+  static async findExpired(limit) {
+    const docs = await MessageModel.find({ expiresAt: { $ne: null, $lte: new Date().toISOString() } }).limit(limit);
+    return docs.map(toPlain);
+  }
+
+  static async deleteByIds(messageIds) {
+    if (messageIds.length) await MessageModel.deleteMany({ messageId: { $in: messageIds } });
   }
 
   static async update(messageId, updates) {

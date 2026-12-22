@@ -48,6 +48,17 @@ export const savePin = (peerId, pin) => set(`pin:${peerId}`, pin, db);
 export const loadPlaintext = (digest) => getSecret(`plain:${digest}`);
 export const savePlaintext = (digest, text) => putSecret(`plain:${digest}`, text);
 
+// Cached text of a disappearing message is dropped with the message.
+export const saveExpiry = (digest, expiresAt) => set(`expiry:${digest}`, expiresAt, db);
+export const purgeExpired = async (now = Date.now()) => {
+  for (const key of await keys(db)) {
+    if (typeof key !== 'string' || !key.startsWith('expiry:')) continue;
+    if (new Date(await get(key, db)).getTime() > now) continue;
+    await del(`plain:${key.slice('expiry:'.length)}`, db);
+    await del(key, db);
+  }
+};
+
 // One-shot markers (e.g. first messages that already opened a session).
 export const loadFlag = async (name) => Boolean(await get(`flag:${name}`, db));
 export const saveFlag = (name) => set(`flag:${name}`, true, db);

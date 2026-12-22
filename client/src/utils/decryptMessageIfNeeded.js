@@ -1,4 +1,4 @@
-import { decryptFrom, cachedPlaintext } from '../crypto/sessionManager';
+import { decryptFrom, cachedPlaintext, noteExpiry } from '../crypto/sessionManager';
 import { looksLikeEnvelope } from '../crypto/envelope';
 import { decodeDescriptor } from '../crypto/attachment';
 import { applyPayload } from './payload';
@@ -47,6 +47,7 @@ export const decryptMessageIfNeeded = async (message, conversation, user) => {
       ? await cachedPlaintext(content)
       : await decryptFrom(senderId(message), content);
     if (text === undefined) return { ...message, undecryptable: true };
+    if (message.expiresAt) await noteExpiry(content, message.expiresAt).catch(() => {});
     return applyPayload(withAttachment({ ...message, content: text, isDecrypted: true }));
   } catch {
     return { ...message, undecryptable: true };
