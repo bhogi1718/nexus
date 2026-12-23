@@ -12,12 +12,12 @@ export const AddContactForm = ({ contactEmail, setContactEmail, addingContact, c
     <div>
       <form onSubmit={onSubmit} className="flex gap-sm items-start">
         <TextField
-          type="email"
+          type="text"
           icon="alternate_email"
-          placeholder="name@example.com"
+          placeholder="Email or @username"
           value={contactEmail}
           onChange={(e) => setContactEmail(e.target.value)}
-          aria-label="Contact email address"
+          aria-label="Contact email or username"
           autoComplete="off"
           containerClassName="flex-1"
         />

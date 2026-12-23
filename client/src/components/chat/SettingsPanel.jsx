@@ -119,7 +119,7 @@ export const SettingsPanel = ({ onClose }) => {
 const ProfilePage = () => {
   const { user, updateUser } = useAuth();
   const toast = useToast();
-  const [editing, setEditing] = useState(null); // 'name' | 'about'
+  const [editing, setEditing] = useState(null); // 'name' | 'about' | 'username'
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -127,7 +127,7 @@ const ProfilePage = () => {
   const start = (field) => {
     setEditing(field);
     setError('');
-    setValue(field === 'name' ? user?.name || '' : user?.status || '');
+    setValue({ name: user?.name, about: user?.status, username: user?.username }[field] || '');
   };
 
   const save = async (field, nextValue) => {
@@ -143,10 +143,11 @@ const ProfilePage = () => {
     setSaving(true);
     setError('');
     try {
-      const { data } = await authAPI.updateProfile(field === 'name' ? { name: trimmed } : { status: trimmed });
+      const key = { name: 'name', about: 'status', username: 'username' }[field];
+      const { data } = await authAPI.updateProfile({ [key]: trimmed });
       updateUser(data.user);
       setEditing(null);
-      toast.success(field === 'name' ? 'Name updated' : 'About updated');
+      toast.success({ name: 'Name updated', about: 'About updated', username: 'Username updated' }[field]);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not save your changes');
     } finally {
@@ -185,6 +186,28 @@ const ProfilePage = () => {
           />
         ) : (
           <SettingRow icon="person" label={user?.name} onClick={() => start('name')} action={<Icon name="edit" className="text-[18px] text-content-muted" />} />
+        )}
+      </SettingGroup>
+
+      <SettingGroup title="Username" description="People can add you with this instead of your email. Leave it empty to remove it.">
+        {editing === 'username' ? (
+          <InlineEditor
+            value={value}
+            onChange={setValue}
+            onCancel={() => setEditing(null)}
+            onSave={() => save('username', value)}
+            saving={saving}
+            error={error}
+            maxLength={21}
+            label="Username"
+          />
+        ) : (
+          <SettingRow
+            icon="alternate_email"
+            label={user?.username ? `@${user.username}` : 'Choose a username'}
+            onClick={() => start('username')}
+            action={<Icon name="edit" className="text-[18px] text-content-muted" />}
+          />
         )}
       </SettingGroup>
 

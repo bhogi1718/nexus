@@ -41,3 +41,16 @@ test('the about line is shown only to the chosen audience', async () => {
   assert.equal(await seenByBob(), '');
   assert.equal((await set('friends')).status, 400);
 });
+
+test('a username is unique and can be used to add someone', async () => {
+  const mo = await server.signup('Mo');
+  const ned = await server.signup('Ned');
+  const claim = (who, username) => server.request(who, 'PATCH', '/auth/profile', { username });
+
+  assert.equal((await claim(mo, '@Mo.Rocks')).body.user.username, 'mo.rocks');
+  assert.equal((await claim(ned, 'mo.rocks')).status, 409);
+  assert.equal((await claim(ned, 'x')).status, 400);
+  const added = await server.request(ned, 'POST', '/chat/contacts', { email: '@mo.rocks' });
+  assert.equal(added.body.contact._id, mo.id);
+  assert.equal((await claim(mo, '')).body.user.username, null);
+});

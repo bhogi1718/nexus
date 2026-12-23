@@ -6,6 +6,7 @@ import { sanitizeInput } from '../services/sanitizationService.js';
 const formatSelf = (user) => ({
   id: user.userId,
   name: user.name,
+  username: user.username || null,
   email: user.email,
   avatar: user.avatar,
   status: user.status,
@@ -179,6 +180,8 @@ export const getProfile = async (req, res) => {
   }
 };
 
+const USERNAME = /^[a-z][a-z0-9_.]{2,19}$/;
+
 // Update the caller's own display name / status
 export const updateProfile = async (req, res) => {
   try {
@@ -201,17 +204,38 @@ export const updateProfile = async (req, res) => {
       updates.status = sanitizeInput(trimmed);
     }
 
-    if (Object.keys(updates).length === 0) {
+    let removeUsername = false;
+    if (req.body.username !== undefined) {
+      const username = String(req.body.username).trim().replace(/^@/, '').toLowerCase();
+      if (!username) {
+        removeUsername = true;
+      } else if (!USERNAME.test(username)) {
+        return res.status(400).json({ message: 'Usernames are 3 to 20 letters, numbers, dots or underscores, starting with a letter' });
+      } else {
+        const owner = await User.findByUsername(username);
+        if (owner && owner.userId !== req.userId) {
+          return res.status(409).json({ message: 'That username is taken' });
+        }
+        updates.username = username;
+      }
+    }
+
+    if (Object.keys(updates).length === 0 && !removeUsername) {
       return res.status(400).json({ message: 'Nothing to update' });
     }
 
-    const user = await User.update(req.userId, updates);
+    if (removeUsername) await User.removeUsername(req.userId);
+    const user = Object.keys(updates).length
+      ? await User.update(req.userId, updates)
+      : await User.findById(req.userId);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     res.status(200).json({ message: 'Profile updated', user: formatSelf(user) });
   } catch (error) {
+    // Two people claiming a name at once: the unique index decides.
+    if (error.code === 11000) return res.status(409).json({ message: 'That username is taken' });
     console.error('Update profile error:', error);
     res.status(500).json({ message: 'Server error' });
   }

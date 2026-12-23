@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema({
   userId: { type: String, default: uuidv4, unique: true, index: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   name: { type: String, required: true },
+  // Optional public handle. No default, so the sparse index skips users without one.
+  username: { type: String, unique: true, sparse: true },
   password: { type: String, default: null },
   isEmailVerified: { type: Boolean, default: false },
   avatar: { type: String, default: null },
@@ -64,6 +66,14 @@ export class User {
   static async findByEmail(email) {
     if (!email) return null;
     return toPlain(await UserModel.findOne({ email: email.toLowerCase() }));
+  }
+
+  static async findByUsername(username) {
+    return toPlain(await UserModel.findOne({ username }));
+  }
+
+  static async removeUsername(userId) {
+    await UserModel.updateOne({ userId }, { $unset: { username: 1 } });
   }
 
   static async findByIdWithSecretKey(userId) {

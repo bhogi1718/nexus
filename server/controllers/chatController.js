@@ -16,6 +16,7 @@ import { blockingFor, blockedEitherWay } from '../services/blocking.js';
 const formatUser = (user, viewer) => user ? {
   _id: user.userId,
   name: user.name,
+  username: user.username || null,
   email: user.email,
   avatar: user.avatar,
   status: visibleAbout(user, viewer),
@@ -610,9 +611,13 @@ export const addContact = async (req, res) => {
       return res.status(400).json({ message: 'Email is required' });
     }
 
-    const contactUser = await User.findByEmail(email.toLowerCase().trim());
+    const wanted = email.toLowerCase().trim();
+    // "@name" (or anything without an @) is a username, the rest an email.
+    const contactUser = wanted.indexOf('@') > 0
+      ? await User.findByEmail(wanted)
+      : await User.findByUsername(wanted.replace(/^@/, ''));
     if (!contactUser) {
-      return res.status(404).json({ message: 'No user found with that email' });
+      return res.status(404).json({ message: 'No user found with that email or username' });
     }
     if (contactUser.userId === req.userId) {
       return res.status(400).json({ message: 'You cannot add yourself' });

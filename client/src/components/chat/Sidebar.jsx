@@ -119,7 +119,7 @@ export const Sidebar = ({
 
       <Modal isOpen={showAddContact} onClose={() => setShowAddContact(false)} title="Add a contact">
         <p className="text-body-md text-content-secondary mb-md">
-          Enter the email address they signed up with. They'll appear in your contacts right away.
+          Enter their email address or @username. They'll appear in your contacts right away.
         </p>
         <AddContactForm
           contactEmail={contactEmail}

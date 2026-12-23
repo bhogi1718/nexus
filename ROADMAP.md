@@ -48,7 +48,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [ ] Group chats with end-to-end encryption
 - [ ] Voice and video calls (WebRTC)
 - [ ] Status / stories
-- [ ] Usernames
+- [x] Usernames
 
 ## Already in Nexus
 One-to-one encrypted chat, encrypted files, typing indicator, delivery and read ticks, online and last seen, privacy toggles, contacts and nicknames, safety numbers, key-change warnings, drafts, desktop notifications, installable PWA.
