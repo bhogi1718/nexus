@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icon } from './ui/Icon';
 import { Modal } from './ui/Modal';
 import { useToast } from './ui/Toast';
@@ -22,6 +22,14 @@ export const MessageContextMenu = ({
   isStarred, onStar, onForward,
 }) => {
   const toast = useToast();
+  const [showInfo, setShowInfo] = useState(false);
+  const when = (value) => (value ? new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : null);
+  const readAt = (message.readBy || [])[0]?.readAt;
+  const info = [
+    ['Sent', when(message.createdAt)],
+    ['Delivered', (message.deliveredTo?.length || readAt) ? 'Yes' : 'Not yet'],
+    ['Read', when(readAt) || 'Not yet, or receipts are off'],
+  ];
   const canCopy = Boolean(message.content) && !message.undecryptable && !message.fileUrl && !message.viewOnce;
   // Only a message the server has, and this device can read, can be acted on.
   const sent = !message.failed && !String(message._id).startsWith('temp-') && !message.deleted;
@@ -61,7 +69,18 @@ export const MessageContextMenu = ({
           ))}
         </div>
       )}
+      {showInfo && (
+        <dl className="px-md py-sm border-b border-border space-y-1 text-body-sm" aria-label="Message info">
+          {info.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-sm">
+              <dt className="text-content-muted">{label}</dt>
+              <dd className="text-content text-right">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="divide-y divide-border">
+        {sent && isCurrentUser && <Action icon="info" label="Info" onClick={() => setShowInfo(v => !v)} />}
         {readable && <Action icon="reply" label="Reply" onClick={() => onReply(message)} />}
         {readable && !message.fileUrl && !message.poll && !message.viewOnce && <Action icon="forward" label="Forward" onClick={() => onForward(message)} />}
         {readable && <Action icon="star" label={isStarred ? 'Unstar' : 'Star'} onClick={() => onStar(message)} />}

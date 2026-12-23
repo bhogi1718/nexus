@@ -15,6 +15,11 @@ describe('search in chat', () => {
   it('shows nothing for an empty search', () => {
     expect(searchMessages(messages)).toEqual([]);
   });
+  it('lists links or files', () => {
+    const more = [...messages, { _id: '5', content: 'see https://example.test' }, { _id: '6', fileName: 'once.jpg', viewOnce: true }];
+    expect(searchMessages(more, { kind: 'links' }).map(m => m._id)).toEqual(['5']);
+    expect(searchMessages(more, { kind: 'files' }).map(m => m._id)).toEqual(['3']);
+  });
   it('narrows to starred messages', () => {
     const starred = new Set(['4', '1']);
     expect(searchMessages(messages, { starred }).map(m => m._id)).toEqual(['1', '4']);

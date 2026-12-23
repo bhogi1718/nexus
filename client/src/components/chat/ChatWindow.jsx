@@ -111,9 +111,9 @@ export const ChatWindow = ({
     setShowNewMessagesPill(false);
   };
 
-  const filtering = Boolean(search && (search.query.trim() || search.starredOnly));
+  const filtering = Boolean(search && (search.query.trim() || search.starredOnly || search.kind));
   const results = filtering
-    ? searchMessages(messages, { query: search.query, starred: search.starredOnly ? starred : null })
+    ? searchMessages(messages, { query: search.query, starred: search.starredOnly ? starred : null, kind: search.kind })
     : null;
   const timeline = buildMessageTimeline(results || messages);
   const byId = new Map(messages.map(m => [m._id, m]));
@@ -167,7 +167,7 @@ export const ChatWindow = ({
       )}
 
       {search && (
-        <div className="flex-shrink-0 flex items-center gap-sm px-sm md:px-md py-2 border-b border-border bg-surface">
+        <div className="flex-shrink-0 flex flex-wrap items-center gap-sm px-sm md:px-md py-2 border-b border-border bg-surface">
           <input
             type="search"
             autoFocus
@@ -176,7 +176,7 @@ export const ChatWindow = ({
             onKeyDown={e => e.key === 'Escape' && setSearch(null)}
             placeholder="Search in this chat"
             aria-label="Search in this chat"
-            className="flex-1 min-w-0 rounded-full bg-surface-sunken px-md py-1.5 text-body-md text-content focus:outline-none focus:ring-2 focus:ring-accent"
+            className="flex-1 min-w-[10rem] rounded-full bg-surface-sunken px-md py-1.5 text-body-md text-content focus:outline-none focus:ring-2 focus:ring-accent"
           />
           <button
             type="button"
@@ -186,6 +186,17 @@ export const ChatWindow = ({
           >
             <Icon name="star" className="text-[16px]" /> Starred
           </button>
+          {[['links', 'link', 'Links'], ['files', 'attach_file', 'Files']].map(([kind, icon, label]) => (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={search.kind === kind}
+              onClick={() => setSearch({ ...search, kind: search.kind === kind ? null : kind })}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-border text-caption font-semibold text-content-secondary aria-pressed:bg-surface-accent aria-pressed:text-content"
+            >
+              <Icon name={icon} className="text-[16px]" /> {label}
+            </button>
+          ))}
           <span role="status" className="text-caption text-content-muted tabular-nums">
             {results ? `${results.length} found` : ''}
           </span>

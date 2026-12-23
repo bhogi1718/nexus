@@ -15,6 +15,8 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [x] Text formatting: *bold*, _italic_, ~strikethrough~, `code`
 - [x] Search inside a chat
 - [x] Star messages
+- [x] Message info (sent, delivered, read)
+- [x] List the links and files in a chat
 - [x] Voice messages (up to 5 minutes)
 - [x] Polls
 - [x] View-once photos
