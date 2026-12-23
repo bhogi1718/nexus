@@ -255,6 +255,53 @@ const ProfilePage = () => {
   );
 };
 
+const TwoStepSetting = () => {
+  const { user, updateUser } = useAuth();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [currentPin, setCurrentPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const on = Boolean(user?.twoStep);
+  const digits = (set) => (e) => set(e.target.value.replace(/\D/g, ''));
+
+  const save = async (nextPin) => {
+    setBusy(true);
+    setError('');
+    try {
+      const { data } = await authAPI.setTwoStep(nextPin, currentPin || undefined);
+      updateUser(data.user);
+      setOpen(false);
+      setPin('');
+      setCurrentPin('');
+      toast.success(nextPin ? 'Two-step verification is on' : 'Two-step verification is off');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save the PIN');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = { type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 6 };
+
+  return (
+    <SettingGroup description="Asks for a PIN after the email code whenever you sign in. A forgotten PIN can be removed after a 7-day wait.">
+      <SettingRow icon="password" label="Two-step verification" description={on ? 'On' : 'Off'} onClick={() => { setError(''); setOpen(o => !o); }} chevron />
+      {open && (
+        <form className="p-md space-y-sm" onSubmit={(e) => { e.preventDefault(); save(pin); }}>
+          {on && <TextField {...field} label="Current PIN" value={currentPin} onChange={digits(setCurrentPin)} />}
+          <TextField {...field} label={on ? 'New PIN' : '6-digit PIN'} value={pin} onChange={digits(setPin)} error={error} />
+          <div className="flex gap-sm">
+            <Button type="submit" loading={busy} disabled={pin.length !== 6}>{on ? 'Change PIN' : 'Turn on'}</Button>
+            {on && <Button type="button" variant="ghost" disabled={busy || currentPin.length !== 6} onClick={() => save(null)}>Turn off</Button>}
+          </div>
+        </form>
+      )}
+    </SettingGroup>
+  );
+};
+
 const PrivacyPage = () => {
   const { user, updateUser } = useAuth();
   const toast = useToast();
@@ -313,6 +360,8 @@ const PrivacyPage = () => {
           action={<Toggle checked={settings.readReceipts} onChange={v => update('readReceipts', v)} disabled={pending === 'readReceipts'} label="Read receipts" />}
         />
       </SettingGroup>
+
+      <TwoStepSetting />
 
       <LockSetting />
 

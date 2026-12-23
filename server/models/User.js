@@ -27,6 +27,8 @@ const userSchema = new mongoose.Schema({
   lastSeen: { type: String, default: () => new Date().toISOString() },
   accountLockoutUntil: { type: String, default: null },
   failedOtpAttempts: { type: Number, default: 0 },
+  // Optional sign-in PIN (services/twoStep.js); absent or null when off.
+  twoStep: { type: mongoose.Schema.Types.Mixed, default: null },
   // Bumped on logout; tokens carry the version they were issued under.
   tokenVersion: { type: Number, default: 0 },
   settings: {

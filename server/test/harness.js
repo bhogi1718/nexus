@@ -29,7 +29,11 @@ export async function startServer(port = 5099, env = {}) {
   });
 
   let log = '';
-  child.stdout.on('data', d => { log += d; });
+  child.stdout.on('data', d => {
+    log += d;
+    // Lets a developer running the app against this server read sign-in codes.
+    if (process.env.HARNESS_ECHO) process.stdout.write(d);
+  });
   child.stderr.on('data', d => { log += d; });
 
   const waitFor = async (pattern, ms = 30000) => {
@@ -64,6 +68,19 @@ export async function startServer(port = 5099, env = {}) {
     const [, otp] = await waitFor(new RegExp(`OTP for ${email.replace(/\./g, '\\.')}: (\\d{6})`));
     const { body } = await request(null, 'POST', '/auth/verify-otp-signup', { name, email, otp });
     return { id: body.user.id || body.user._id || body.user.userId, email, token: body.accessToken };
+  };
+
+  /** Signs an existing account in with a fresh email code. */
+  const loginCode = async (email) => {
+    const seen = log.length;
+    await request(null, 'POST', '/auth/send-otp-login', { email });
+    const pattern = new RegExp(`OTP for ${email.replace(/\./g, '\\.')}: (\\d{6})`);
+    let otp;
+    for (let i = 0; i < 200 && !otp; i++) {
+      otp = log.slice(seen).match(pattern)?.[1];
+      if (!otp) await new Promise(r => setTimeout(r, 25));
+    }
+    return request(null, 'POST', '/auth/verify-otp-login', { email, otp });
   };
 
   const connect = (user) => new Promise((resolve, reject) => {
@@ -111,5 +128,5 @@ export async function startServer(port = 5099, env = {}) {
     await db.close();
   };
 
-  return { base, request, signup, connect, next, emit, pair, expire, stop };
+  return { base, request, loginCode, signup, connect, next, emit, pair, expire, stop };
 }

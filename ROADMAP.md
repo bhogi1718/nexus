@@ -39,7 +39,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 
 ## Privacy and safety
 - [x] Block a user
-- [ ] Two-step verification (PIN on top of the email code)
+- [x] Two-step verification (PIN on top of the email code)
 - [x] Choose who sees your about line (everyone, contacts, nobody)
 - [x] Warning for messages from unknown senders
 

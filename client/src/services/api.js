@@ -100,6 +100,7 @@ export const authAPI = {
   getProfile: () => api.get('/auth/profile'),
   updateProfile: (data) => api.patch('/auth/profile', data),
   updateSettings: (data) => api.patch('/auth/settings', data),
+  setTwoStep: (pin, currentPin) => api.put('/auth/two-step', { pin, currentPin }),
   refreshToken: (refreshToken) => api.post('/auth/refresh', { refreshToken })
 };
 

@@ -1,9 +1,10 @@
 import User from '../models/User.js';
+import { hasPin } from '../services/twoStep.js';
 import { ABOUT_AUDIENCES } from '../services/privacy.js';
 import { sanitizeInput } from '../services/sanitizationService.js';
 
 // The signed-in user's own record, including their privacy settings.
-const formatSelf = (user) => ({
+export const formatSelf = (user) => ({
   id: user.userId,
   name: user.name,
   username: user.username || null,
@@ -13,6 +14,7 @@ const formatSelf = (user) => ({
   // Public identity key only; used to detect that this device's keys were replaced.
   identityKeyDh: user.identityKeyDh || null,
   createdAt: user.createdAt,
+  twoStep: hasPin(user),
   settings: {
     readReceipts: user.settings?.readReceipts !== false,
     showLastSeen: user.settings?.showLastSeen !== false,
@@ -21,7 +23,7 @@ const formatSelf = (user) => ({
   },
 });
 import { generateAndSaveOTP, verifyOTP } from '../services/emailOtpService.js';
-import { generateTokens, verifyRefreshToken } from '../services/tokenService.js';
+import { generateTokens, generatePinToken, verifyRefreshToken } from '../services/tokenService.js';
 
 const CODE_SENT_MESSAGE = 'If this address can be used, a code is on its way. Check your spam folder too.';
 
@@ -141,6 +143,12 @@ export const verifyOTPAndLogin = async (req, res) => {
     if (!user) {
       return res.status(400).json({ message: 'Email not found' });
     }
+
+    if (hasPin(user)) {
+      return res.status(200).json({ pinRequired: true, pinToken: generatePinToken(user.userId, user.tokenVersion || 0) });
+    }
+    // A reset whose waiting period is over takes effect now.
+    if (user.twoStep) await User.update(user.userId, { twoStep: null });
 
     const { accessToken, refreshToken } = generateTokens(user.userId, user.tokenVersion || 0, { fresh: true });
 

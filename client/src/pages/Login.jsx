@@ -18,6 +18,9 @@ export const Login = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [pinToken, setPinToken] = useState(null);
+  const [pin, setPin] = useState('');
+  const [resetAt, setResetAt] = useState(null);
   const navigate = useNavigate();
   const { user, loading: authLoading, loginWithToken } = useAuth();
 
@@ -49,6 +52,37 @@ export const Login = () => {
     requestCode();
   };
 
+  // Update auth context so ProtectedRoute lets us through immediately
+  const finish = ({ accessToken, refreshToken, user: signedIn }) => {
+    loginWithToken(accessToken, refreshToken, signedIn);
+    navigate('/chat');
+  };
+
+  const handleVerifyPin = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/verify-pin', { pinToken, pin });
+      finish(data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not check the PIN. Please try again.');
+      setPin('');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const forgotPin = async () => {
+    setError('');
+    try {
+      const { data } = await api.post('/auth/pin-reset', { pinToken });
+      setResetAt(data.resetAt);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not start the reset.');
+    }
+  };
+
   const handleVerifyOTPAndLogin = async (e) => {
     e.preventDefault();
     setError('');
@@ -59,11 +93,11 @@ export const Login = () => {
         email,
         otp
       });
-      // Update auth context so ProtectedRoute lets us through immediately
-      const { accessToken, refreshToken } = response.data;
-      loginWithToken(accessToken, refreshToken, response.data.user);
-
-      navigate('/chat');
+      if (response.data.pinRequired) {
+        setPinToken(response.data.pinToken);
+        return;
+      }
+      finish(response.data);
     } catch (err) {
       setError(err.response?.data?.message || 'That code didn’t work. Check it and try again.');
     } finally {
@@ -77,6 +111,37 @@ export const Login = () => {
       <Link to="/signup" className="font-semibold text-primary hover:underline underline-offset-4">Create an account</Link>
     </span>
   );
+
+  if (pinToken) {
+    return (
+      <AuthLayout title="Enter your PIN" subtitle="Two-step verification is on for this account." footer={footer}>
+        <FormError>{error}</FormError>
+        <form onSubmit={handleVerifyPin} className="space-y-lg">
+          <TextField
+            label="6-digit PIN"
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+            autoFocus
+            required
+          />
+          <Button type="submit" size="lg" fullWidth loading={loading} disabled={pin.length !== 6}>Verify</Button>
+        </form>
+        {resetAt ? (
+          <p role="status" className="mt-md text-body-sm text-content-secondary">
+            The PIN will be removed on {new Date(resetAt).toLocaleDateString()}. Sign in with your email code after that.
+          </p>
+        ) : (
+          <button type="button" onClick={forgotPin} className="mt-md text-body-sm text-primary underline underline-offset-4">
+            I forgot my PIN (removes it after 7 days)
+          </button>
+        )}
+      </AuthLayout>
+    );
+  }
 
   if (step === 1) {
     return (

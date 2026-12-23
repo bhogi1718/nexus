@@ -22,6 +22,12 @@ export const generateTokens = (userId, tokenVersion = 0, { fresh = false } = {})
   return { accessToken, refreshToken };
 };
 
+// Proof that the email code was accepted and only the PIN is left.
+export const generatePinToken = (userId, tokenVersion = 0) =>
+  jwt.sign({ userId, type: 'pin', tv: tokenVersion }, process.env.JWT_SECRET, { expiresIn: '10m' });
+
+export const verifyPinToken = (token) => verifyTyped(token, 'pin');
+
 const verifyTyped = (token, expectedType) => {
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
   if (decoded.type !== expectedType) {

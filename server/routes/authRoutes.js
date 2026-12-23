@@ -1,6 +1,7 @@
 import express from 'express';
 import { body, validationResult } from 'express-validator';
 import { logout, getProfile, sendOTP, verifyOTPAndRegister, sendOTPLogin, verifyOTPAndLogin, updateProfile, updateSettings } from '../controllers/authController.js';
+import { verifyPin, requestPinReset, setTwoStep } from '../controllers/twoStepController.js';
 import { verifyToken } from '../middleware/auth.js';
 import { verifyRefreshToken, generateTokens, assertTokenCurrent } from '../services/tokenService.js';
 
@@ -54,6 +55,10 @@ router.post('/verify-otp-login',
   handleValidationErrors,
   verifyOTPAndLogin
 );
+
+router.post('/verify-pin', verifyPin);
+router.post('/pin-reset', requestPinReset);
+router.put('/two-step', verifyToken, setTwoStep);
 
 router.post('/logout', verifyToken, logout);
 router.get('/profile', verifyToken, getProfile);
