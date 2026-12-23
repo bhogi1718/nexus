@@ -29,6 +29,9 @@ export const chatAPI = {
 
   // Contacts
   getContacts: () => api.get('/chat/contacts'),
+  createGroup: (name, memberIds) => api.post('/chat/groups', { name, memberIds }),
+  updateGroup: (id, changes) => api.patch(`/chat/groups/${id}`, changes),
+  leaveGroup: (id) => api.delete(`/chat/groups/${id}/members/me`),
   addContact: (email) => api.post('/chat/contacts', { email }),
   removeContact: (contactId) => api.delete(`/chat/contacts/${seg(contactId)}`),
   setContactNickname: (contactId, nickname) =>

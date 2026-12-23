@@ -17,8 +17,15 @@ export const sanitizeMessage = (content) => {
   if (!content || typeof content !== 'string') {
     return content;
   }
-  return sanitizeInput(content.trim()).slice(0, 20000); // Encrypted envelopes are longer than the 5000-character plaintext limit
+  // Encrypted envelopes are longer than the 5000-character plaintext limit, and
+  // a group message carries one per member.
+  const limit = content.startsWith('{"t":"nexus.group"') ? 400000 : 20000;
+  return sanitizeInput(content.trim()).slice(0, limit);
 };
+
+/** A group only ever takes the encrypted per-member bundle, never plain text. */
+export const contentFits = (conversation, content) =>
+  conversation?.type !== 'group' || content.startsWith('{"t":"nexus.group"');
 
 export default {
   sanitizeInput,

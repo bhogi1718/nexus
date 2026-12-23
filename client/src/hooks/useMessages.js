@@ -1,7 +1,8 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { encodeText, encodeControl, encodePoll, applyPayload, applyControls } from '../utils/payload';
 import chatAPI from '../services/chatService';
-import { encryptFor as encryptForPeer, noteExpiry, purgeExpiredText, cachedPlaintext } from '../crypto/sessionManager';
+import { encryptFor as encryptForPeer, noteExpiry, purgeExpiredText, cachedPlaintext, EncryptionUnavailableError } from '../crypto/sessionManager';
+import { encodeGroup, envelopesIn, myEnvelope } from '../crypto/groupMessage';
 import {
   joinConversation,
   leaveConversation,
@@ -166,8 +167,20 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
   };
 
   // Private chats are end-to-end encrypted; the server only ever stores ciphertext.
+  const encryptForGroup = async (group, plaintext) => {
+    const others = group.participants.map(p => String(p._id)).filter(id => id !== String(user.id));
+    const results = await Promise.allSettled(others.map(id => encryptForPeer(id, plaintext)));
+    // Someone who has never signed in has no keys yet; the rest still get it.
+    const broken = results.find(r => r.status === 'rejected' && !(r.reason instanceof EncryptionUnavailableError));
+    if (broken) throw broken.reason;
+    const envelopes = Object.fromEntries(results.flatMap((r, i) => (r.status === 'fulfilled' ? [[others[i], r.value]] : [])));
+    if (!Object.keys(envelopes).length) throw new Error('Nobody in this group can receive messages yet');
+    return encodeGroup(envelopes);
+  };
+
   const encryptFor = (conversationId, plaintext) => {
     const conversation = conversations.find(c => c._id === conversationId) || activeConversationRef.current;
+    if (conversation?.type === 'group') return encryptForGroup(conversation, plaintext);
     if (!conversation || conversation.type !== 'private' || conversation.participants.length !== 2) {
       return Promise.resolve(plaintext);
     }
@@ -226,7 +239,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
 
     try {
       const ack = await sendMessage(conversationId, wireContent, { clientId, media });
-      if (ack.expiresAt) noteExpiry(wireContent, ack.expiresAt).catch(() => {});
+      if (ack.expiresAt) envelopesIn(wireContent).forEach(e => noteExpiry(e, ack.expiresAt).catch(() => {}));
       setMessages(prev => confirmSent(prev, clientId, { _id: ack.messageId, createdAt: ack.createdAt, expiresAt: ack.expiresAt }));
       setConversations(prev => prev.map(c => (c._id === conversationId
         ? { ...c, lastMessage: { ...optimistic, _id: ack.messageId, status: 'sent' }, lastMessageAt: ack.createdAt }
@@ -495,7 +508,7 @@ export const useMessages = ({ user, conversations, setConversations, setTypingUs
     },
     loadScheduled: async () => {
       const { data } = await chatAPI.getScheduled(selectedConversationRef.current);
-      return Promise.all(data.messages.map(async m => ({ ...m, content: (await cachedPlaintext(m.content)) ?? 'Encrypted message' })));
+      return Promise.all(data.messages.map(async m => ({ ...m, content: (await cachedPlaintext(myEnvelope(m.content, user.id, true))) ?? 'Encrypted message' })));
     },
     markOpened,
     sendPoll, vote,

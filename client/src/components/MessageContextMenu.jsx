@@ -19,7 +19,7 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 export const MessageContextMenu = ({
   message, isCurrentUser, onClose, onDelete, onDeleteForEveryone, onReply, onEdit, onReact,
-  isStarred, onStar, onForward,
+  isStarred, onStar, onForward, recipients = 1,
 }) => {
   const toast = useToast();
   const [showInfo, setShowInfo] = useState(false);
@@ -27,8 +27,15 @@ export const MessageContextMenu = ({
   const readAt = (message.readBy || [])[0]?.readAt;
   const info = [
     ['Sent', when(message.createdAt)],
-    ['Delivered', (message.deliveredTo?.length || readAt) ? 'Yes' : 'Not yet'],
-    ['Read', when(readAt) || 'Not yet, or receipts are off'],
+    ...(recipients > 1
+      ? [
+        ['Delivered', `${message.deliveredTo?.length || 0} of ${recipients}`],
+        ['Read', `${message.readBy?.length || 0} of ${recipients}`],
+      ]
+      : [
+        ['Delivered', (message.deliveredTo?.length || readAt) ? 'Yes' : 'Not yet'],
+        ['Read', when(readAt) || 'Not yet, or receipts are off'],
+      ]),
   ];
   const canCopy = Boolean(message.content) && !message.undecryptable && !message.fileUrl && !message.viewOnce;
   // Only a message the server has, and this device can read, can be acted on.

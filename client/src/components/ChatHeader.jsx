@@ -12,7 +12,7 @@ const TIMERS = [
   { value: 90 * 24 * 60 * 60, label: '90 days' },
 ];
 
-export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = false, displayName, onOpenInfo, onSearch, onSetTimer }) => {
+export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = false, displayName, onOpenInfo, onOpenGroup, onSearch, onSetTimer }) => {
   const [choosingTimer, setChoosingTimer] = useState(false);
   if (!conversation) return null;
   const timer = conversation.disappearAfter || 0;
@@ -26,7 +26,7 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
   const isOnline = Boolean(otherUser?.isOnline);
 
   let status;
-  if (isGroup) status = `${conversation.participants.length} members`;
+  if (isGroup) status = `${conversation.participants.length} ${conversation.participants.length === 1 ? 'member' : 'members'}`;
   else if (isTyping) status = 'typing…';
   else status = presenceLabel(otherUser);
 
@@ -73,7 +73,16 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
         </IconButton>
       )}
 
-      {onOpenInfo && otherUser ? (
+      {isGroup && onOpenGroup ? (
+        <button
+          type="button"
+          onClick={() => onOpenGroup(conversation._id)}
+          aria-label={`Group info for ${name}`}
+          className="flex-1 min-w-0 flex items-center gap-sm rounded-lg -my-1 py-1 -ml-1 pl-1 transition-colors duration-fast hover:bg-surface-sunken"
+        >
+          {identity}
+        </button>
+      ) : onOpenInfo && otherUser ? (
         <button
           type="button"
           onClick={() => onOpenInfo(otherUser._id)}

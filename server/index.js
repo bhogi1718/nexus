@@ -128,7 +128,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '600kb' })); // group messages carry a copy per member
 
 app.use((req, res, next) => {
   if (!isDBConnected() && req.path !== '/' && req.path !== '/api/health') {

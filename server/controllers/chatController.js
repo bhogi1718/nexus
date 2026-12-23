@@ -2,7 +2,7 @@ import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import User from '../models/User.js';
 import { uploadFile, downloadFile as downloadFromStorage, deleteFile, resourceTypeFor } from '../services/cloudinaryStorage.js';
-import { sanitizeMessage } from '../services/sanitizationService.js';
+import { contentFits, sanitizeMessage } from '../services/sanitizationService.js';
 import { visiblePresence, visibleReadBy, visibleAbout } from '../services/privacy.js';
 import { notifyRead, readConversation } from '../services/receipts.js';
 import { emitToUser } from '../services/socketRegistry.js';
@@ -58,7 +58,10 @@ const formatConversation = (conversation, viewerId, usersById, lastMessage) => (
   avatar: conversation.avatar,
   participants: conversation.participants
     .map(id => formatUser(usersById.get(id), usersById.get(viewerId)))
-    .filter(Boolean),
+    .filter(Boolean)
+    // Sharing a group doesn't reveal a stranger's email address.
+    .map(p => (conversation.type === 'group' && p._id !== viewerId
+      && !usersById.get(viewerId)?.contacts?.includes(p._id) ? { ...p, email: undefined } : p)),
   admin: conversation.admin,
   disappearAfter: conversation.disappearAfter || 0,
   lastMessage: lastMessage && !(lastMessage.deletedFor || []).includes(viewerId)
@@ -232,6 +235,9 @@ export const scheduleMessage = async (req, res) => {
     const wait = new Date(sendAt).getTime() - Date.now();
     if (typeof content !== 'string' || !content.trim() || !(wait > 0 && wait <= MAX_SCHEDULE_MS)) {
       return res.status(400).json({ message: 'Pick a time in the next 30 days' });
+    }
+    if (!contentFits(conversation, content)) {
+      return res.status(400).json({ message: 'Group messages must be encrypted' });
     }
     if ((await Message.findScheduled(conversationId, req.userId)).length >= 20) {
       return res.status(400).json({ message: 'You already have 20 messages waiting in this chat' });
@@ -412,6 +418,9 @@ export const sendMessage = async (req, res) => {
       return res.status(404).json({ message: 'Conversation not found' });
     }
 
+    if (!contentFits(conversation, content)) {
+      return res.status(400).json({ message: 'Group messages must be encrypted' });
+    }
     const blocking = await blockingFor(conversation, req.userId);
     if (blocking.refuse) {
       return res.status(403).json({ message: 'Unblock this contact to send them a message' });
@@ -710,7 +719,7 @@ export const uploadMedia = async (req, res) => {
     }
     // Private chats are end-to-end encrypted, so only files already encrypted on
     // the sender's device are stored for them.
-    if (conversation.type === 'private' && req.file.mimetype !== 'application/octet-stream') {
+    if (req.file.mimetype !== 'application/octet-stream') {
       return res.status(400).json({ message: 'Attachments in this chat must be encrypted. Refresh Nexus and try again.' });
     }
 

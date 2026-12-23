@@ -13,6 +13,7 @@ import { EmptyState } from '../EmptyState';
 export const Sidebar = ({
   user,
   onOpenContacts,
+  onNewGroup,
   onOpenContactInfo,
   contactEmail,
   setContactEmail,
@@ -65,6 +66,9 @@ export const Sidebar = ({
       <div className="px-md pt-md pb-sm flex items-center justify-between">
         <h2 className="text-display-md font-display">Chats</h2>
         <div className="flex items-center gap-xs">
+          <IconButton label="New group" onClick={onNewGroup}>
+            <Icon name="group_add" className="text-[22px]" />
+          </IconButton>
           <IconButton label="Contacts" onClick={handleOpenContacts}>
             <Icon name="contacts" className="text-[22px]" />
           </IconButton>

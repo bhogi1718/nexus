@@ -45,7 +45,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 
 ## Larger pieces (each needs a written design first)
 - [ ] Multi-device with encrypted key backup
-- [ ] Group chats with end-to-end encryption
+- [x] Group chats with end-to-end encryption (up to 32 people; each message encrypted once per member)
 - [ ] Voice and video calls (WebRTC)
 - [ ] Status / stories
 - [x] Usernames

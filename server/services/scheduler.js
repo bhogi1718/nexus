@@ -13,7 +13,7 @@ export const releaseDue = async (toWire) => {
   for (const due of await Message.findDue(100)) {
     const conversation = await Conversation.findById(due.conversationId);
     const blocking = conversation && await blockingFor(conversation, due.sender);
-    if (!conversation || blocking.refuse) {
+    if (!conversation || blocking.refuse || !conversation.participants.includes(due.sender)) {
       await Message.deleteByIds([due.messageId]);
       continue;
     }

@@ -25,6 +25,7 @@ import {
   getUserProfile,
   deleteMessageForMe
 } from '../controllers/chatController.js';
+import { createGroup, updateGroup, leaveGroup } from '../controllers/groupController.js';
 import { verifyToken } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
 
@@ -40,6 +41,11 @@ router.get('/conversation/:conversationId', getConversationDetails);
 router.delete('/conversation/:conversationId', deleteConversation);
 router.put('/conversation/:conversationId/settings', updateConversationSettings);
 router.post('/conversation/:conversationId/clear', clearConversation);
+
+// Groups
+router.post('/groups', createGroup);
+router.patch('/groups/:conversationId', updateGroup);
+router.delete('/groups/:conversationId/members/me', leaveGroup);
 
 // Message routes
 router.get('/conversation/:conversationId/messages', getMessages);

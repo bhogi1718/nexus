@@ -125,7 +125,6 @@ export const fetchBundle = async (req, res) => {
     if (!viewer || !target) return res.status(404).json({ message: 'Keys not found' });
 
     const allowed = (viewer.contacts || []).includes(userId) || Boolean(await Conversation.findOne({
-      type: 'private',
       participants: { $all: [viewerId, userId] },
     }));
     if (!allowed) return res.status(404).json({ message: 'Keys not found' });

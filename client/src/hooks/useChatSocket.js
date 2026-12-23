@@ -46,6 +46,7 @@ export const useChatSocket = ({
   prefs,
   displayName,
   conversations,
+  onLeftChat,
 }) => {
   const [connection, setConnection] = useState(getConnectionStatus);
   const lastStatusRef = useRef(getConnectionStatus());
@@ -53,7 +54,7 @@ export const useChatSocket = ({
   // Handlers are registered once; this ref gives them the latest values. State
   // updaters below stay pure — side effects are decided from these snapshots.
   const latest = useRef({});
-  latest.current = { user, prefs, displayName, loadConversations, reloadOpenConversation, conversations };
+  latest.current = { user, prefs, displayName, loadConversations, reloadOpenConversation, conversations, onLeftChat };
 
   useEffect(() => {
     initializeSocket();
@@ -207,6 +208,12 @@ export const useChatSocket = ({
 
       subscribe('typing:stop', ({ userId }) => {
         setTypingUsers(prev => prev.filter(id => id !== userId));
+      }),
+
+      // Created, renamed, or membership changed.
+      subscribe('group:updated', ({ conversationId, removed = [] }) => {
+        if (removed.map(String).includes(me())) latest.current.onLeftChat(conversationId);
+        latest.current.loadConversations();
       }),
 
       // A contact moved to a new device: drop the old session now, then update

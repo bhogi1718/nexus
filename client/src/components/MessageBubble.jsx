@@ -32,13 +32,14 @@ export const MessageBubble = ({
   isStarred = false,
   onVote,
   onOpened,
+  recipients = 1,
 }) => {
   const timerRef = useRef(null);
   const [isPressed, setIsPressed] = useState(false);
 
   if (!message || !message.sender) return null;
 
-  const status = isCurrentUser ? messageStatus(message, user?.id) : null;
+  const status = isCurrentUser ? messageStatus(message, user?.id, recipients) : null;
   const failed = status === 'failed';
   // An encrypted file whose key this device doesn't have can't be shown at all.
   const lockedFile = isSealedWithoutKey(message);

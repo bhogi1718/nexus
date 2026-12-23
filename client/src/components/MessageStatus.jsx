@@ -7,12 +7,13 @@ const idOf = (value) => String(value?._id || value?.id || value || '');
  * Where one of our own messages is: sending → sent → delivered → read, or failed.
  * Delivered/read count only *other* people, so our own entries never qualify.
  */
-export const messageStatus = (message, myId) => {
+export const messageStatus = (message, myId, recipients = 1) => {
   if (message.failed || message.status === 'failed') return 'failed';
   if (message.isOptimistic || message.status === 'sending') return 'sending';
   const me = String(myId);
-  if ((message.readBy || []).some(r => idOf(r.user) !== me)) return 'read';
-  if ((message.deliveredTo || []).some(d => idOf(d) !== me)) return 'delivered';
+  // In a group a tick only advances once it is true for everyone.
+  if ((message.readBy || []).filter(r => idOf(r.user) !== me).length >= recipients) return 'read';
+  if ((message.deliveredTo || []).filter(d => idOf(d) !== me).length >= recipients) return 'delivered';
   return 'sent';
 };
 

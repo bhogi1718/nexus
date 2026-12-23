@@ -2,6 +2,7 @@ import { decryptFrom, cachedPlaintext, noteExpiry } from '../crypto/sessionManag
 import { looksLikeEnvelope } from '../crypto/envelope';
 import { decodeDescriptor } from '../crypto/attachment';
 import { applyPayload } from './payload';
+import { parseGroup, myEnvelope } from '../crypto/groupMessage';
 
 // Ciphertext from the encryption scheme used before this one. Its keys are gone,
 // so it can only ever be shown as "encrypted".
@@ -35,19 +36,25 @@ const withAttachment = (message) => {
 export const decryptMessageIfNeeded = async (message, conversation, user) => {
   const content = message?.content;
   if (typeof content !== 'string' || !content) return message;
-  if (!conversation || conversation.type !== 'private') return message;
+  if (!conversation) return message;
 
-  if (!looksLikeEnvelope(content)) {
-    return looksLikeLegacyCiphertext(content) ? { ...message, undecryptable: true } : message;
+  const fromMe = senderId(message) === String(user?.id);
+  const isGroup = conversation.type === 'group';
+  // In a group only the per-member bundle is accepted.
+  if (isGroup && !parseGroup(content)) return { ...message, undecryptable: true };
+  const envelope = isGroup ? myEnvelope(content, user?.id, fromMe) : content;
+  if (!envelope) return { ...message, undecryptable: true };
+
+  if (!looksLikeEnvelope(envelope)) {
+    return looksLikeLegacyCiphertext(envelope) ? { ...message, undecryptable: true } : message;
   }
 
   try {
-    const fromMe = senderId(message) === String(user?.id);
     const text = fromMe
-      ? await cachedPlaintext(content)
-      : await decryptFrom(senderId(message), content);
+      ? await cachedPlaintext(envelope)
+      : await decryptFrom(senderId(message), envelope);
     if (text === undefined) return { ...message, undecryptable: true };
-    if (message.expiresAt) await noteExpiry(content, message.expiresAt).catch(() => {});
+    if (message.expiresAt) await noteExpiry(envelope, message.expiresAt).catch(() => {});
     return applyPayload(withAttachment({ ...message, content: text, isDecrypted: true }));
   } catch {
     return { ...message, undecryptable: true };

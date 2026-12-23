@@ -32,6 +32,7 @@ export const ChatWindow = ({
   fileInputRef,
   onUploadSuccess,
   onOpenInfo,
+  onOpenGroup,
   hasMore = false,
   loadingOlder = false,
   onLoadOlder,
@@ -152,6 +153,7 @@ export const ChatWindow = ({
         isTyping={typingUsers.length > 0}
         displayName={displayName}
         onOpenInfo={onOpenInfo}
+        onOpenGroup={onOpenGroup}
         onSetTimer={onSetTimer && (value => onSetTimer(conversation._id, { disappearAfter: value }))}
         onSearch={() => setSearch(current => (current ? null : { query: '', starredOnly: false }))}
       />
@@ -268,6 +270,7 @@ export const ChatWindow = ({
                       message={message}
                       isCurrentUser={isCurrentUser}
                       displayName={displayName(message.sender)}
+                      recipients={Math.max((conversation?.participants?.length || 2) - 1, 1)}
                       user={user}
                       onLongPress={onMessageLongPress}
                       onRetry={onRetryMessage}
@@ -321,7 +324,7 @@ export const ChatWindow = ({
           onSendText={onSendText}
           schedule={schedule}
           // Same rule as text: private chats are end-to-end encrypted.
-          encryptAttachments={conversation?.type === 'private' && conversation.participants?.length === 2}
+          encryptAttachments
         />
       )}
     </>

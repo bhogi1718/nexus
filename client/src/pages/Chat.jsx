@@ -11,6 +11,8 @@ import { useStarred } from '../hooks/useStarred';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { MessageContextMenu } from '../components/MessageContextMenu';
 import { ForwardModal } from '../components/ForwardModal';
+import { NewGroupModal } from '../components/chat/NewGroupModal';
+import { GroupInfoModal } from '../components/chat/GroupInfoModal';
 import { EmptyState } from '../components/EmptyState';
 import { Sidebar } from '../components/chat/Sidebar';
 import { MobileTabBar } from '../components/chat/MobileTabBar';
@@ -45,6 +47,8 @@ export const Chat = () => {
   const [activeTab, setActiveTab] = useState('chats'); // 'chats' | 'contacts' | 'profile' (settings)
   const [infoUserId, setInfoUserId] = useState(null);
   const [forwarding, setForwarding] = useState(null);
+  const [newGroup, setNewGroup] = useState(false);
+  const [groupInfoId, setGroupInfoId] = useState(null);
 
   const {
     loading,
@@ -116,6 +120,11 @@ export const Chat = () => {
     prefs,
     displayName,
     conversations,
+    onLeftChat: (conversationId) => {
+      if (selectedConversationRef.current !== conversationId) return;
+      setGroupInfoId(null);
+      handleCloseChat();
+    },
   });
 
   // Every hook reports failures through setError; surface them as toasts so they
@@ -125,6 +134,16 @@ export const Chat = () => {
     toast.error(error);
     setError('');
   }, [error, toast]);
+
+  const openNewGroup = () => {
+    loadContacts();
+    setNewGroup(true);
+  };
+  const openGroupInfo = (conversationId) => {
+    loadContacts();
+    setGroupInfoId(conversationId);
+  };
+  const groupInfo = conversations.find(c => c._id === groupInfoId);
 
   // Starting a conversation needs both hooks: create/find it, then load it.
   const startConversation = async (userId) => {
@@ -261,6 +280,7 @@ export const Chat = () => {
       fileInputRef={fileInputRef}
       onUploadSuccess={handleMediaUploadSuccess}
       onOpenInfo={setInfoUserId}
+      onOpenGroup={openGroupInfo}
       banner={composerBanner()}
       starred={starred}
       onSetTimer={changeChatSettings}
@@ -337,6 +357,7 @@ export const Chat = () => {
           <Sidebar
             user={user}
             onOpenContacts={loadContacts}
+            onNewGroup={openNewGroup}
             onOpenContactInfo={setInfoUserId}
             loadingConversations={loading}
             contactEmail={contactEmail}
@@ -379,6 +400,10 @@ export const Chat = () => {
                         onChange={handleSearch}
                         aria-label="Search conversations"
                       />
+                      <button type="button" onClick={openNewGroup} className="mt-sm flex items-center gap-1 text-body-sm font-semibold text-primary">
+                        <Icon name="group_add" className="text-[18px]" />
+                        New group
+                      </button>
                     </div>
                     {loading ? (
                       <SkeletonList count={6} />
@@ -476,6 +501,7 @@ export const Chat = () => {
           message={contextMenu}
           isCurrentUser={String(contextMenu.sender?._id || contextMenu.sender?.id) === String(user?.id)}
           onClose={() => setContextMenu(null)}
+          recipients={selectedConversationObj?.type === 'group' ? selectedConversationObj.participants.length - 1 : 1}
           onDelete={handleDeleteMessage}
           onDeleteForEveryone={deleteForEveryone}
           onReply={startReply}
@@ -484,6 +510,28 @@ export const Chat = () => {
           isStarred={starred.has(contextMenu._id)}
           onStar={(message) => { toggleStar(message._id); setContextMenu(null); }}
           onForward={(message) => { setForwarding(message); setContextMenu(null); }}
+        />
+      )}
+
+      <NewGroupModal
+        isOpen={newGroup}
+        onClose={() => setNewGroup(false)}
+        contacts={contacts}
+        onCreated={async (conversationId) => {
+          await loadConversations();
+          setActiveTab('chats');
+          openChat(conversationId);
+        }}
+      />
+
+      {groupInfo && (
+        <GroupInfoModal
+          key={groupInfo._id}
+          group={groupInfo}
+          userId={user?.id}
+          contacts={contacts}
+          displayName={displayName}
+          onClose={() => setGroupInfoId(null)}
         />
       )}
 

@@ -83,7 +83,8 @@ export const ConversationListItem = ({
   const sentByMe = last && String(last.sender?._id || last.sender?.id || last.sender) === String(currentUserId);
   const isMedia = Boolean(last?.fileUrl);
 
-  const otherParticipant = conversation.participants?.find(
+  const isGroup = conversation.type === 'group';
+  const otherParticipant = isGroup ? null : conversation.participants?.find(
     p => String(p._id) !== String(currentUserId)
   );
   const isOnline = Boolean(otherParticipant?.isOnline);
@@ -137,7 +138,7 @@ export const ConversationListItem = ({
 
             <span className={`flex items-center gap-1 mt-0.5 text-body-sm truncate
               ${hasUnread ? 'text-content font-medium' : 'text-content-muted'}`}>
-              {sentByMe && <MessageStatus status={messageStatus(last, currentUserId)} />}
+              {sentByMe && <MessageStatus status={messageStatus(last, currentUserId, isGroup ? Math.max(conversation.participants.length - 1, 1) : 1)} />}
               {last?.undecryptable && <Icon name="lock" className="text-[14px] flex-shrink-0" />}
               {isMedia && !last?.undecryptable && <Icon name="attach_file" className="text-[14px] flex-shrink-0" />}
               <span className="truncate">{preview}</span>

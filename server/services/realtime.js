@@ -1,7 +1,7 @@
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import User from '../models/User.js';
-import { sanitizeMessage } from './sanitizationService.js';
+import { contentFits, sanitizeMessage } from './sanitizationService.js';
 import { verifyAccessToken, assertTokenCurrent } from './tokenService.js';
 import { addConnection, removeConnection, emitToUser } from './socketRegistry.js';
 import { lastSeenEnabled } from './privacy.js';
@@ -114,7 +114,19 @@ export const announceKeyChange = async (userId, identityKeyDh) => {
   for (const id of await audienceFor(userId)) emitToUser(id, 'keys:changed', { userId, identityKeyDh });
 };
 
+let server = null;
+
+/** Cuts a removed member's open connections off from a conversation. */
+export const removeFromRoom = async (userId, conversationId) => {
+  if (!server) return;
+  for (const socket of await server.in(`user:${userId}`).fetchSockets()) {
+    socket.data.memberOf?.delete(conversationId);
+    socket.leave(`conversation:${conversationId}`);
+  }
+};
+
 export const registerRealtime = (io) => {
+  server = io;
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
@@ -139,6 +151,7 @@ export const registerRealtime = (io) => {
     // Membership is cached per connection and checked in memory, instead of a
     // database round trip on every typing event.
     const memberOf = new Set();
+    socket.data.memberOf = memberOf;
     const isMember = async (conversationId) => {
       // Socket payloads are untrusted JSON: an object here would become a Mongo
       // query operator (e.g. {"$ne": null}).
@@ -211,6 +224,15 @@ export const registerRealtime = (io) => {
         }
 
         const conversation = await Conversation.findById(conversationId);
+        // The cache above may predate a removal from a group.
+        if (!conversation?.participants.includes(userId)) {
+          reply({ success: false, error: 'Not authorized to send messages in this conversation' });
+          return;
+        }
+        if (!contentFits(conversation, content)) {
+          reply({ success: false, error: 'Reload the app to send messages in groups' });
+          return;
+        }
         const blocking = await blockingFor(conversation, userId);
         if (blocking.refuse) {
           reply({ success: false, error: 'Unblock this contact to send them a message' });
