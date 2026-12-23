@@ -167,4 +167,4 @@ Render's free tier spins the API down after inactivity, so the first request aft
 
 ## License
 
-ISC
+[GNU AGPL-3.0](LICENSE). If you run a modified version as a service, you must offer its users your source code.
