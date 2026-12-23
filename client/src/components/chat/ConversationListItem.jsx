@@ -42,10 +42,12 @@ export const ConversationListItem = ({
   isUnknown,
   onClick,
   onDelete,
+  onClear,
   onSettings,
   currentUserId,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const change = (changes) => { setShowOptions(false); onSettings?.(changes); };
   const pressTimer = useRef(null);
@@ -75,7 +77,7 @@ export const ConversationListItem = ({
     e.preventDefault();
     setShowOptions(true);
   };
-  const hasUnread = unread > 0;
+  const hasUnread = unread > 0 || Boolean(conversation.markedUnread);
 
   const last = conversation.lastMessage;
   const sentByMe = last && String(last.sender?._id || last.sender?.id || last.sender) === String(currentUserId);
@@ -147,9 +149,10 @@ export const ConversationListItem = ({
             <span className={`text-caption tabular-nums ${hasUnread ? 'text-primary font-semibold' : 'text-content-muted'}`}>
               {formatTimestamp(conversation.lastMessageAt)}
             </span>
-            {hasUnread
-              ? <Badge count={unread} />
-              : <span className="h-[22px] w-px" aria-hidden="true" />}
+            {unread > 0 && <Badge count={unread} />}
+            {unread === 0 && (conversation.markedUnread
+              ? <span className="w-3 h-3 my-[5px] rounded-full bg-primary" role="img" aria-label="Marked as unread" />
+              : <span className="h-[22px] w-px" aria-hidden="true" />)}
           </span>
         </button>
 
@@ -170,9 +173,22 @@ export const ConversationListItem = ({
           <Option icon="keep" label={conversation.pinned ? 'Unpin chat' : 'Pin chat'} onClick={() => change({ pinned: !conversation.pinned })} />
           <Option icon="notifications_off" label={conversation.muted ? 'Unmute' : 'Mute notifications'} onClick={() => change({ muted: !conversation.muted })} />
           <Option icon="archive" label={conversation.archived ? 'Unarchive' : 'Archive chat'} onClick={() => change({ archived: !conversation.archived })} />
+          <Option icon="star" label={conversation.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={() => change({ favourite: !conversation.favourite })} />
+          {!hasUnread && <Option icon="mark_chat_unread" label="Mark as unread" onClick={() => change({ markedUnread: true })} />}
+          <Option icon="mop" label="Clear chat" danger onClick={() => { setShowOptions(false); setConfirmClear(true); }} />
           <Option icon="delete" label="Delete chat" danger onClick={() => { setShowOptions(false); setConfirmDelete(true); }} />
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        onConfirm={() => { setConfirmClear(false); onClear?.(); }}
+        title="Clear this chat?"
+        message={`All messages are removed from your copy of the chat with ${name}. They keep theirs.`}
+        confirmLabel="Clear"
+        danger
+      />
 
       <ConfirmDialog
         isOpen={confirmDelete}

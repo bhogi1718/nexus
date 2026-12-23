@@ -164,6 +164,15 @@ export const Chat = () => {
     }
   };
 
+  const clearChat = async (conversationId) => {
+    try {
+      await chatAPI.clearConversation(conversationId);
+      // The server's event empties the open chat and the preview.
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not clear the chat');
+    }
+  };
+
   const deleteChat = async (conversationId) => {
     if (conversationId === selectedConversationRef.current) closeChat();
     await handleDeleteConversation(conversationId);
@@ -343,6 +352,7 @@ export const Chat = () => {
             onSelectConversation={openChat}
             onStartConversation={startConversation}
             onDeleteConversation={deleteChat}
+            onClearConversation={clearChat}
             onChatSettings={changeChatSettings}
             getConversationName={getConversationName}
             loadingContacts={loadingContacts}
@@ -390,6 +400,7 @@ export const Chat = () => {
                           isUnknownSender={isUnknownSender}
                           onSelect={openChat}
                           onDelete={deleteChat}
+                          onClear={clearChat}
                           onSettings={changeChatSettings}
                           currentUserId={user?.id}
                         />

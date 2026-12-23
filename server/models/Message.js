@@ -211,6 +211,11 @@ export class Message {
     return unread.map(m => ({ messageId: m.messageId, conversationId: m.conversationId, sender: m.sender, readAt }));
   }
 
+  // Scheduled messages haven't been sent yet, so clearing a chat keeps them.
+  static async clearFor(conversationId, userId) {
+    await MessageModel.updateMany({ conversationId, scheduledFor: null }, { $addToSet: { deletedFor: userId } });
+  }
+
   static async deleteMany(filter) {
     const q = {};
     if (filter.conversation) q.conversationId = filter.conversation;

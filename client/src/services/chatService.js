@@ -10,6 +10,7 @@ export const chatAPI = {
   getConversationDetails: (conversationId) => api.get(`/chat/conversation/${seg(conversationId)}`),
   deleteConversation: (conversationId) => api.delete(`/chat/conversation/${seg(conversationId)}`),
 
+  clearConversation: (conversationId) => api.post(`/chat/conversation/${seg(conversationId)}/clear`),
   updateConversationSettings: (conversationId, changes) =>
     api.put(`/chat/conversation/${seg(conversationId)}/settings`, changes),
 

@@ -186,9 +186,17 @@ export const useChatSocket = ({
           : c)));
       }),
 
+      // Cleared here or in another of my tabs.
+      subscribe('conversation:cleared', ({ conversationId }) => {
+        if (String(conversationId) === String(openId())) setMessages([]);
+        setConversations(prev => prev.map(c => (c._id === conversationId
+          ? { ...c, lastMessage: null, unreadCount: 0, markedUnread: false }
+          : c)));
+      }),
+
       // Read in another of my tabs: clear the badge here too.
       subscribe('conversation:read', ({ conversationId }) => {
-        setConversations(prev => prev.map(c => (c._id === conversationId ? { ...c, unreadCount: 0 } : c)));
+        setConversations(prev => prev.map(c => (c._id === conversationId ? { ...c, unreadCount: 0, markedUnread: false } : c)));
       }),
 
       subscribe('typing:start', ({ userId, conversationId }) => {

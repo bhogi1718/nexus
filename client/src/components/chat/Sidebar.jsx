@@ -28,6 +28,7 @@ export const Sidebar = ({
   onSelectConversation,
   onStartConversation,
   onDeleteConversation,
+  onClearConversation,
   onChatSettings,
   getConversationName,
   isUnknownSender,
@@ -109,6 +110,7 @@ export const Sidebar = ({
             isUnknownSender={isUnknownSender}
             onSelect={onSelectConversation}
             onDelete={onDeleteConversation}
+            onClear={onClearConversation}
             onSettings={onChatSettings}
             currentUserId={user?.id}
           />

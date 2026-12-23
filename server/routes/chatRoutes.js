@@ -11,7 +11,7 @@ import {
   uploadMedia,
   downloadFile,
   deleteConversation,
-  updateConversationSettings,
+  updateConversationSettings, clearConversation,
   blockUser,
   markViewOnceOpened,
   scheduleMessage,
@@ -39,6 +39,7 @@ router.get('/conversations', getConversations);
 router.get('/conversation/:conversationId', getConversationDetails);
 router.delete('/conversation/:conversationId', deleteConversation);
 router.put('/conversation/:conversationId/settings', updateConversationSettings);
+router.post('/conversation/:conversationId/clear', clearConversation);
 
 // Message routes
 router.get('/conversation/:conversationId/messages', getMessages);

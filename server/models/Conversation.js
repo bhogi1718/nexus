@@ -18,6 +18,8 @@ const conversationSchema = new mongoose.Schema({
   pinnedBy: { type: [String], default: [] },
   archivedBy: { type: [String], default: [] },
   mutedBy: { type: [String], default: [] },
+  favouriteBy: { type: [String], default: [] },
+  markedUnreadBy: { type: [String], default: [] },
   createdAt: { type: String, default: () => new Date().toISOString() },
   updatedAt: { type: String, default: () => new Date().toISOString() }
 }, { versionKey: false });
@@ -63,6 +65,10 @@ export class Conversation {
       { new: true }
     );
     return toPlain(doc);
+  }
+
+  static async clearMarkedUnread(conversationId, userId) {
+    await ConversationModel.updateOne({ conversationId }, { $pull: { markedUnreadBy: userId } });
   }
 
   static async findByIdAndUpdate(conversationId, updates) {

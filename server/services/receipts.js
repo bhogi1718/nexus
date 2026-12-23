@@ -1,4 +1,5 @@
 import Message from '../models/Message.js';
+import Conversation from '../models/Conversation.js';
 import User from '../models/User.js';
 import { emitToUser } from './socketRegistry.js';
 import { receiptsEnabled } from './privacy.js';
@@ -35,6 +36,7 @@ export const notifyDelivered = (changed, recipientId) => {
  */
 export const readConversation = async (conversationId, userId) => {
   const changed = await Message.markConversationRead(conversationId, userId);
+  await Conversation.clearMarkedUnread(conversationId, userId);
   await notifyRead(changed, userId);
   emitToUser(userId, 'conversation:read', { conversationId });
   return changed.length;

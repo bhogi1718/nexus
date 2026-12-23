@@ -24,6 +24,9 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [ ] Link previews made on the sender's device
 
 ## Chats
+- [x] Chat filters: all, unread, favourites
+- [x] Mark a chat as unread
+- [x] Clear a chat
 - [x] Pin chats
 - [x] Archive chats
 - [x] Mute notifications

@@ -68,6 +68,8 @@ const formatConversation = (conversation, viewerId, usersById, lastMessage) => (
   pinned: (conversation.pinnedBy || []).includes(viewerId),
   archived: (conversation.archivedBy || []).includes(viewerId),
   muted: (conversation.mutedBy || []).includes(viewerId),
+  favourite: (conversation.favouriteBy || []).includes(viewerId),
+  markedUnread: (conversation.markedUnreadBy || []).includes(viewerId),
   createdBy: conversation.createdBy,
   createdAt: conversation.createdAt,
 });
@@ -268,7 +270,10 @@ export const cancelScheduled = async (req, res) => {
   }
 };
 
-const SETTINGS = { pinned: 'pinnedBy', archived: 'archivedBy', muted: 'mutedBy' };
+const SETTINGS = {
+  pinned: 'pinnedBy', archived: 'archivedBy', muted: 'mutedBy',
+  favourite: 'favouriteBy', markedUnread: 'markedUnreadBy',
+};
 
 export const updateConversationSettings = async (req, res) => {
   try {
@@ -341,6 +346,22 @@ export const deleteConversation = async (req, res) => {
     res.status(200).json({ message: 'Conversation deleted for you' });
   } catch (error) {
     sendError(res, error, 'Delete conversation error');
+  }
+};
+
+// Empties this person's copy of a chat; the chat itself stays in their list.
+export const clearConversation = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const conversation = await Conversation.findById(conversationId);
+    if (!conversation || !isParticipant(conversation, req.userId)) {
+      return res.status(404).json({ message: 'Conversation not found' });
+    }
+    await Message.clearFor(conversationId, req.userId);
+    emitToUser(req.userId, 'conversation:cleared', { conversationId });
+    res.status(200).json({ message: 'Chat cleared' });
+  } catch (error) {
+    sendError(res, error, 'Clear conversation error');
   }
 };
 
