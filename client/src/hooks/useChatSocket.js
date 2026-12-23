@@ -8,6 +8,7 @@ import {
 } from '../services/socket';
 import { decryptMessageIfNeeded } from '../utils/decryptMessageIfNeeded';
 import { confirmSent } from './useMessages';
+import { syncPeerIdentity } from '../crypto/sessionManager';
 
 const idOf = (value) => String(value?._id || value?.id || value || '');
 
@@ -198,6 +199,18 @@ export const useChatSocket = ({
 
       subscribe('typing:stop', ({ userId }) => {
         setTypingUsers(prev => prev.filter(id => id !== userId));
+      }),
+
+      // A contact moved to a new device: drop the old session now, then update
+      // their key so the open chat shows the warning.
+      subscribe('keys:changed', async ({ userId, identityKeyDh }) => {
+        await syncPeerIdentity(String(userId), identityKeyDh)
+          .catch(err => console.error('Key check failed:', err));
+        setConversations(prev => prev.map(conv => ({
+          ...conv,
+          participants: conv.participants.map(p =>
+            (String(p._id) === String(userId) ? { ...p, identityKeyDh } : p)),
+        })));
       }),
 
       subscribe('user:online', ({ userId }) => {

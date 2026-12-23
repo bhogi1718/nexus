@@ -108,6 +108,12 @@ const toWire = (message, sender, clientId) => {
 
 export { toWire };
 
+// People chatting with this user hold a session for the old device; without
+// this they keep encrypting to it until they happen to reload.
+export const announceKeyChange = async (userId, identityKeyDh) => {
+  for (const id of await audienceFor(userId)) emitToUser(id, 'keys:changed', { userId, identityKeyDh });
+};
+
 export const registerRealtime = (io) => {
   io.use(async (socket, next) => {
     try {

@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import Conversation from '../models/Conversation.js';
+import { announceKeyChange } from '../services/realtime.js';
 
 const MAX_ONE_TIME_KEYS = 100;
 const KEY_BYTES = 32;
@@ -51,6 +52,11 @@ export const publishBundle = async (req, res) => {
       signedPreKey: { keyId: signedPreKey.keyId, publicKey: signedPreKey.publicKey, signature: signedPreKey.signature },
       oneTimePreKeys: oneTimePreKeys.map(k => ({ keyId: k.keyId, publicKey: k.publicKey })),
     });
+    if (current?.identityKeyDh && current.identityKeyDh !== identityKeyDh) {
+      // The keys are already saved, so a failed notice must not fail the request.
+      await announceKeyChange(req.userId, identityKeyDh)
+        .catch(err => console.error('Announcing a key change failed:', err.message));
+    }
     res.status(200).json({ message: 'Keys published' });
   } catch (error) {
     console.error('Publish keys error:', error);

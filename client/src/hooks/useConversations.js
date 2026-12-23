@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import chatAPI from '../services/chatService';
 import { decryptMessageIfNeeded } from '../utils/decryptMessageIfNeeded';
+import { syncPeerKeys } from '../utils/syncPeerKeys';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -33,6 +34,7 @@ export const useConversations = ({ user, setConversations, setError, setActiveTa
           ? { ...conv, lastMessage: await decryptMessageIfNeeded(conv.lastMessage, conv, user) }
           : conv
       )));
+      await syncPeerKeys(list, user?.id);
       list.sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt));
       setConversations(list);
       hasLoadedRef.current = true;
