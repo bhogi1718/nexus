@@ -8,11 +8,14 @@ Messages are encrypted on the sender's device using the same building blocks as 
 
 ### Messaging
 - **Real-time chat** over Socket.io, with typing indicators and instant delivery
+- **Group chats** of up to 32 people, **voice and video calls**, and **24-hour text status updates**
 - **Replies, reactions, editing, delete for everyone and forwarding**
 - **Voice messages, polls, view-once photos and scheduled messages**
 - **Share your location or a contact**, and format text with *bold*, _italic_, ~strikethrough~ and `code`
 - **Disappearing messages** (24 hours, 7 days or 90 days)
-- **Search, starred messages, pinned, archived and muted chats, chat export and wallpapers**
+- **Search, starred messages, favourite, pinned, archived and muted chats, chat export and wallpapers**
+- **Message info**, a list of the links and files in a chat, mark as unread and clear chat
+- **Usernames**, so people can add you without your email address
 - **Block a contact**, with a warning on chats from people you don't know
 - **App lock** with a PIN on this device
 - **Delivery and read receipts:** sent, delivered and read ticks on every message
@@ -22,12 +25,16 @@ Messages are encrypted on the sender's device using the same building blocks as 
 - **Installable PWA** with a responsive layout for mobile, tablet and desktop
 
 ### Security and privacy
-- **End-to-end encryption for messages and attachments in private chats.** Only the two people in a chat can read them, not even the server.
+- **End-to-end encryption for messages and attachments**, in private and group chats. Only the people in a chat can read them, not even the server. Group messages are encrypted once for each member.
+- **Two-step verification:** an optional PIN on top of the email code
+- **Choose who sees your about line:** everyone, your contacts or nobody
 - **Safety numbers:** compare a short code with a contact to confirm nobody is in the middle
 - **Key-change warnings:** if a contact's identity key changes, the chat says so and asks you to re-verify
 - **Passwordless sign-in** with one-time email codes, stored hashed, with attempt limits and temporary account lockout
 - **Rate limiting** on code requests, code verification and the general API
 - **Privacy controls:** turn off read receipts or hide your last seen and online status. Like WhatsApp, the setting works both ways.
+
+The server manages group membership, so check the member list if it matters who is in a group. Calls use STUN only, so they may not connect on very restrictive networks, and the two people in a call can learn each other's IP address.
 
 Replies, reactions, edits, votes and polls travel inside the encrypted message, so the server can't read them. It does learn that a message changes an earlier one, when a disappearing or scheduled message is due, and who has blocked whom.
 
