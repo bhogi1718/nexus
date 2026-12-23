@@ -3,7 +3,7 @@ import Message from '../models/Message.js';
 import User from '../models/User.js';
 import { uploadFile, downloadFile as downloadFromStorage, deleteFile, resourceTypeFor } from '../services/cloudinaryStorage.js';
 import { sanitizeMessage } from '../services/sanitizationService.js';
-import { visiblePresence, visibleReadBy } from '../services/privacy.js';
+import { visiblePresence, visibleReadBy, visibleAbout } from '../services/privacy.js';
 import { notifyRead, readConversation } from '../services/receipts.js';
 import { emitToUser } from '../services/socketRegistry.js';
 import { DISAPPEAR_OPTIONS, expiryFor } from '../services/expiry.js';
@@ -18,7 +18,7 @@ const formatUser = (user, viewer) => user ? {
   name: user.name,
   email: user.email,
   avatar: user.avatar,
-  status: user.status,
+  status: visibleAbout(user, viewer),
   // Public identity key, shown in safety numbers.
   identityKeyDh: user.identityKeyDh || null,
   ...(blockedEitherWay(viewer, user) ? { isOnline: false, lastSeen: null } : visiblePresence(user, viewer)),

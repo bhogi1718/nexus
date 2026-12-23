@@ -30,6 +30,7 @@ const userSchema = new mongoose.Schema({
   settings: {
     readReceipts: { type: Boolean, default: true },
     showLastSeen: { type: Boolean, default: true },
+    aboutVisibility: { type: String, enum: ['everyone', 'contacts', 'nobody'], default: 'everyone' },
   },
   createdAt: { type: String, default: () => new Date().toISOString() }
 }, { versionKey: false });

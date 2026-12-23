@@ -264,6 +264,23 @@ const PrivacyPage = () => {
           description={settings.showLastSeen ? 'Your contacts' : 'Nobody'}
           action={<Toggle checked={settings.showLastSeen} onChange={v => update('showLastSeen', v)} disabled={pending === 'showLastSeen'} label="Share last seen and online" />}
         />
+        <SettingRow
+          icon="info"
+          label="About"
+          action={(
+            <select
+              aria-label="Who can see my about"
+              value={settings.aboutVisibility || 'everyone'}
+              onChange={e => update('aboutVisibility', e.target.value)}
+              disabled={pending === 'aboutVisibility'}
+              className="rounded-lg border border-border bg-surface text-content text-body-sm px-2 py-1"
+            >
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          )}
+        />
       </SettingGroup>
 
       <SettingGroup description="If turned off, you won't send or receive read receipts (blue ticks). Delivery ticks are always shown.">

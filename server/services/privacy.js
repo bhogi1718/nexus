@@ -19,6 +19,17 @@ export const visibleReadBy = (readBy, viewerId, usersById) => {
   });
 };
 
+export const ABOUT_AUDIENCES = ['everyone', 'contacts', 'nobody'];
+
+/** The about line, or nothing when its owner doesn't share it with this viewer. */
+export const visibleAbout = (target, viewer) => {
+  const audience = target.settings?.aboutVisibility || 'everyone';
+  const allowed = String(viewer?.userId) === String(target.userId)
+    || audience === 'everyone'
+    || (audience === 'contacts' && Boolean(target.contacts?.includes(viewer?.userId)));
+  return allowed ? target.status : '';
+};
+
 /** Online status and last seen, hidden in both directions when either side opts out. */
 export const visiblePresence = (target, viewer) => {
   if (!target) return { isOnline: false, lastSeen: null };

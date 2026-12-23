@@ -25,3 +25,19 @@ test('mark as unread, favourite and clear chat belong to one person', async () =
   assert.equal((await chat(bob)).lastMessage, null);
   assert.equal((await chat(alice)).lastMessage.content, 'ciphertext-1');
 });
+
+test('the about line is shown only to the chosen audience', async () => {
+  const { alice, bob } = await server.pair('Jo', 'Kit');
+  const seenByBob = async () => (await server.request(bob, 'GET', '/chat/conversations'))
+    .body.conversations[0].participants.find(p => p._id === alice.id).status;
+  const set = (aboutVisibility) => server.request(alice, 'PATCH', '/auth/settings', { aboutVisibility });
+
+  assert.ok(await seenByBob());
+  assert.equal((await set('nobody')).status, 200);
+  assert.equal(await seenByBob(), '');
+  await set('contacts');
+  assert.ok(await seenByBob());
+  await server.request(alice, 'DELETE', `/chat/contacts/${bob.id}`);
+  assert.equal(await seenByBob(), '');
+  assert.equal((await set('friends')).status, 400);
+});

@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import { ABOUT_AUDIENCES } from '../services/privacy.js';
 import { sanitizeInput } from '../services/sanitizationService.js';
 
 // The signed-in user's own record, including their privacy settings.
@@ -14,6 +15,8 @@ const formatSelf = (user) => ({
   settings: {
     readReceipts: user.settings?.readReceipts !== false,
     showLastSeen: user.settings?.showLastSeen !== false,
+    aboutVisibility: user.settings?.aboutVisibility || 'everyone',
+    aboutVisibility: user.settings?.aboutVisibility || 'everyone',
   },
 });
 import { generateAndSaveOTP, verifyOTP } from '../services/emailOtpService.js';
@@ -224,6 +227,13 @@ export const updateSettings = async (req, res) => {
         return res.status(400).json({ message: `${key} must be true or false` });
       }
       updates[`settings.${key}`] = req.body[key];
+    }
+    const about = req.body.aboutVisibility;
+    if (about !== undefined) {
+      if (!ABOUT_AUDIENCES.includes(about)) {
+        return res.status(400).json({ message: 'Unsupported audience' });
+      }
+      updates['settings.aboutVisibility'] = about;
     }
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ message: 'Nothing to update' });
