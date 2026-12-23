@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { authAPI } from '../../services/api';
+import { createKeyBackup } from '../../crypto/sessionManager';
+import { BackupError, MIN_PASSPHRASE_LENGTH } from '../../crypto/backup';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../context/ThemeContext';
 import { usePreferences } from '../../context/PreferencesContext';
@@ -33,6 +35,7 @@ const ABOUT_PRESETS = [
 const TITLES = {
   profile: 'Profile',
   privacy: 'Privacy',
+  backup: 'Key backup',
   chats: 'Chats',
   notifications: 'Notifications',
   help: 'Help',
@@ -77,6 +80,7 @@ export const SettingsPanel = ({ onClose }) => {
 
               <SettingGroup>
                 <SettingRow icon="lock" label="Privacy" description="Last seen, read receipts" onClick={() => setPage('privacy')} chevron />
+                <SettingRow icon="key" label="Key backup" description="Keep your chats if you change device" onClick={() => setPage('backup')} chevron />
                 <SettingRow icon="chat" label="Chats" description="Theme, enter to send" onClick={() => setPage('chats')} chevron />
                 <SettingRow icon="notifications" label="Notifications" description="Desktop alerts and previews" onClick={() => setPage('notifications')} chevron />
                 <SettingRow icon="help" label="Help" description="About Nexus, version" onClick={() => setPage('help')} chevron />
@@ -90,6 +94,7 @@ export const SettingsPanel = ({ onClose }) => {
 
           {page === 'profile' && <ProfilePage />}
           {page === 'privacy' && <PrivacyPage />}
+          {page === 'backup' && <BackupPage />}
           {page === 'chats' && <ChatsPage />}
           {page === 'notifications' && <NotificationsPage />}
           {page === 'help' && <HelpPage />}
@@ -101,7 +106,7 @@ export const SettingsPanel = ({ onClose }) => {
         onClose={() => setConfirmSignOut(false)}
         onConfirm={logout}
         title="Log out of Nexus?"
-        message="Your encryption keys and decrypted messages will be erased from this device, so your current chat history can't be read here again. You'll need a new sign-in code to get back in."
+        message="Your encryption keys and decrypted messages will be erased from this device, so your current chat history can't be read here again unless you saved a key backup first (Settings → Key backup). You'll need a new sign-in code to get back in."
         confirmLabel="Log out"
         danger
       />
@@ -274,6 +279,70 @@ const PrivacyPage = () => {
       <SettingGroup title="Who can reach me">
         <SettingRow icon="group" label="Messages" description="Only people you have added as contacts can start a chat with you." />
       </SettingGroup>
+    </>
+  );
+};
+
+const BackupPage = () => {
+  const toast = useToast();
+  const [passphrase, setPassphrase] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const download = async (e) => {
+    e.preventDefault();
+    if (passphrase !== confirm) {
+      setError('The two passphrases do not match');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const text = await createKeyBackup(passphrase);
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nexus-key-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setPassphrase('');
+      setConfirm('');
+      toast.success('Backup saved. Keep the file and the passphrase safe.');
+    } catch (err) {
+      setError(err instanceof BackupError ? err.message : 'Could not create the backup');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <SettingGroup description="Nexus keeps your keys only in this browser, so logging in on another device or logging out would make your old messages unreadable. A backup lets you restore them.">
+        <SettingRow icon="lock" label="Encrypted in your browser" description="The file can only be opened with your passphrase. Nexus never sees the file or the passphrase." />
+        <SettingRow icon="warning" label="If you forget the passphrase" description="Nobody can recover the backup, not even us." />
+        <SettingRow icon="history" label="Back up again after chatting" description="A backup holds your chats as they were when you made it." />
+      </SettingGroup>
+
+      <form className="space-y-sm" onSubmit={download}>
+        <TextField
+          label="Passphrase"
+          type="password"
+          autoComplete="new-password"
+          value={passphrase}
+          onChange={(e) => setPassphrase(e.target.value)}
+          hint={`At least ${MIN_PASSPHRASE_LENGTH} characters. A few random words works well.`}
+        />
+        <TextField
+          label="Repeat passphrase"
+          type="password"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          error={error}
+        />
+        <Button type="submit" loading={busy} disabled={passphrase.length < MIN_PASSPHRASE_LENGTH}>Download encrypted backup</Button>
+      </form>
     </>
   );
 };

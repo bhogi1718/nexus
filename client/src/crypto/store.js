@@ -70,3 +70,31 @@ export const wipeAll = async () => {
 };
 
 export const allKeys = () => keys(db);
+
+// Which records hold secrets (sealed at rest) and which are stored as plain values.
+const SECRET_NAME = /^(identity|session:.+|plain:.+)$/;
+const PLAIN_NAME = /^(pin:.+|flag:.+|expiry:.+)$/;
+
+/** Every record, decrypted, for building a backup. The vault key itself is never included. */
+export const dumpAll = async () => {
+  // Text of messages that have already disappeared must not reach the file.
+  await purgeExpired();
+  const out = {};
+  for (const name of await keys(db)) {
+    if (SECRET_NAME.test(name)) out[name] = await getSecret(name);
+    else if (PLAIN_NAME.test(name)) out[name] = await get(name, db);
+  }
+  return out;
+};
+
+/** Replaces everything on this device with the records of a backup. */
+export const restoreAll = async (entries) => {
+  const names = Object.keys(entries);
+  // A backup is untrusted input: only known record types may be written.
+  if (names.some(n => !SECRET_NAME.test(n) && !PLAIN_NAME.test(n))) throw new Error('Backup contains unknown records');
+  await wipeAll();
+  for (const name of names) {
+    if (SECRET_NAME.test(name)) await putSecret(name, entries[name]);
+    else await set(name, entries[name], db);
+  }
+};

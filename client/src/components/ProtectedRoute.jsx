@@ -2,11 +2,12 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Icon } from './ui/Icon';
+import { NewDeviceScreen } from './auth/NewDeviceScreen';
 
 export const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, keyStatus } = useAuth();
 
-  if (loading) {
+  if (loading || (user && keyStatus === 'checking')) {
     return (
       <div className="h-screen bg-bg flex items-center justify-center" role="status">
         <div className="text-center">
@@ -20,6 +21,9 @@ export const ProtectedRoute = ({ children }) => {
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+
+  // The account's keys are on another device: choose before anything is published.
+  if (keyStatus === 'takeover') return <NewDeviceScreen />;
 
   return children;
 };

@@ -13,6 +13,7 @@ import {
   KIND_MESSAGE,
 } from './envelope';
 import { hmac, toHex, utf8, equalBytes, toBase64, fromBase64 } from './primitives';
+import { createBackup, restoreBackup } from './backup';
 import {
   saveExpiry, purgeExpired,
   loadIdentity,
@@ -141,13 +142,35 @@ export const myIdentityKey = async () => (await ensureIdentity()).identityDh.pub
  * locally before they are published, so the server never advertises keys this
  * device lacks.
  */
-export const bootstrap = async (user) => {
+export const bootstrap = async (user, { takeOver = false } = {}) => {
   await bindUser(user.id);
+  // The server already has keys for this account and this browser doesn't hold
+  // them: publishing new ones would silently cut off the other device (and warn
+  // every contact), so the person has to choose first. Local check only, no network.
+  if (user.identityKeyDh && !takeOver) {
+    const existing = await loadIdentity();
+    if (!existing || toBase64(existing.identityDh.publicKey) !== user.identityKeyDh) return { status: 'takeover' };
+  }
   const identity = await ensureIdentity();
   const local = toBase64(identity.identityDh.publicKey);
   if (user.identityKeyDh !== local) await publish(identity);
   await rotateSignedPreKeyIfDue();
   await replenishPreKeys();
+  return { status: 'ready' };
+};
+
+/** Encrypted backup file (JSON text) of this device's keys and history. */
+export const createKeyBackup = async (passphrase) => {
+  await ensureIdentity();
+  return createBackup(passphrase, currentUserId);
+};
+
+/** Loads a backup made for this account, replacing whatever this device holds. */
+export const restoreKeyBackup = async (text, passphrase) => {
+  if (!currentUserId) throw new Error('No signed-in user');
+  await restoreBackup(text, passphrase, currentUserId);
+  identityPromise = null;
+  queues.clear();
 };
 
 // Signal rotates the signed prekey about weekly. The old private half is kept for

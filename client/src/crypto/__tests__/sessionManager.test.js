@@ -64,6 +64,11 @@ vi.mock('../store', () => {
     saveFlag: async (n) => { db().set(`flag:${n}`, true); },
     wipeAll: async () => { db().clear(); },
     allKeys: async () => [...db().keys()],
+    dumpAll: async () => Object.fromEntries([...db().entries()].map(([k, v]) => [k, clone(v)])),
+    restoreAll: async (entries) => {
+      db().clear();
+      for (const [k, v] of Object.entries(entries)) db().set(k, clone(v));
+    },
   };
 });
 
@@ -121,6 +126,67 @@ describe('session manager', () => {
     const identity = stores.get('bob').get('identity');
     // Only the key retired at day 40 is kept; the one retired at day 8 is gone.
     expect(identity.oldSignedPreKeys).toHaveLength(1);
+  });
+
+  it('asks before taking over an account whose keys live on another device', async () => {
+    await device('bob');
+    const serverKey = server.get('bob').identityKeyDh;
+
+    // A browser that has none of bob's keys.
+    stores.delete('bob');
+    vi.resetModules();
+    const sm = await import('../sessionManager');
+    actingAs = 'bob';
+    expect(await sm.bootstrap({ id: 'bob', identityKeyDh: serverKey })).toEqual({ status: 'takeover' });
+    expect(server.get('bob').identityKeyDh).toBe(serverKey); // nothing was published
+
+    expect(await sm.bootstrap({ id: 'bob', identityKeyDh: serverKey }, { takeOver: true })).toEqual({ status: 'ready' });
+    expect(server.get('bob').identityKeyDh).not.toBe(serverKey);
+  });
+
+  it('restores an account and its conversations on a new device from a backup', async () => {
+    const alice = await device('alice');
+    const bob = await device('bob');
+    await bob.read('alice', await alice.send('bob', 'one'));
+    await alice.read('bob', await bob.send('alice', 'two'));
+    const file = await bob.as(() => bob.sm.createKeyBackup('correct horse battery'));
+    expect(Object.keys(JSON.parse(file)).sort()).toEqual(['ct', 'format', 'iv', 'kdf', 'version']);
+    const keyBefore = server.get('bob').identityKeyDh;
+
+    // Bob loses the device, then opens the account on a new one.
+    await bob.as(() => bob.sm.wipe());
+    const bob2 = await device('bob');
+    await bob2.as(() => bob2.sm.restoreKeyBackup(file, 'correct horse battery'));
+    const { status } = await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: keyBefore }));
+    expect(status).toBe('ready');
+    expect(server.get('bob').identityKeyDh).toBe(keyBefore); // same identity: contacts see no warning
+
+    expect(await bob2.read('alice', await alice.send('bob', 'three'))).toBe('three');
+    expect(await alice.read('bob', await bob2.send('alice', 'four'))).toBe('four');
+  });
+
+  it('rejects a backup with the wrong passphrase or from another account', async () => {
+    const bob = await device('bob');
+    const file = await bob.as(() => bob.sm.createKeyBackup('correct horse battery'));
+    const carol = await device('carol');
+    await expect(carol.as(() => carol.sm.restoreKeyBackup(file, 'correct horse battery'))).rejects.toThrow('different account');
+    await expect(bob.as(() => bob.sm.restoreKeyBackup(file, 'wrong passphrase!!'))).rejects.toThrow('Wrong passphrase');
+    await expect(bob.as(() => bob.sm.restoreKeyBackup('not json', 'x'))).rejects.toThrow('not a Nexus backup');
+    await expect(bob.as(() => bob.sm.createKeyBackup('short'))).rejects.toThrow('at least');
+  });
+
+  it('reaches a contact\'s new device once their key change is noticed', async () => {
+    const alice = await device('alice');
+    const bob = await device('bob');
+    await bob.read('alice', await alice.send('bob', 'one'));
+    await alice.read('bob', await bob.send('alice', 'two'));
+
+    await bob.as(() => bob.sm.wipe());
+    const bob2 = await device('bob');
+    await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: server.get('bob').identityKeyDh }, { takeOver: true }));
+    await alice.as(() => alice.sm.syncPeerIdentity('bob', server.get('bob').identityKeyDh));
+
+    expect(await bob2.read('alice', await alice.send('bob', 'three'))).toBe('three');
   });
 
   it('carries a conversation both ways', async () => {
@@ -196,7 +262,7 @@ describe('session manager', () => {
     // Bob reinstalls: new identity on the server.
     const bob2 = await device('bob');
     await bob2.as(() => bob2.sm.wipe());
-    await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: server.get('bob').identityKeyDh }));
+    await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: server.get('bob').identityKeyDh }, { takeOver: true }));
 
     const { changed } = await alice.as(() => alice.sm.syncPeerIdentity('bob', server.get('bob').identityKeyDh));
     expect(changed).toBe(true);
