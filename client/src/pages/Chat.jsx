@@ -8,6 +8,8 @@ import { useConversations } from '../hooks/useConversations';
 import { useMessages } from '../hooks/useMessages';
 import { useChatSocket } from '../hooks/useChatSocket';
 import { useStarred } from '../hooks/useStarred';
+import { useCall } from '../hooks/useCall';
+import { CallOverlay } from '../components/chat/CallOverlay';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { MessageContextMenu } from '../components/MessageContextMenu';
 import { ForwardModal } from '../components/ForwardModal';
@@ -126,6 +128,10 @@ export const Chat = () => {
       handleCloseChat();
     },
   });
+
+  const calls = useCall({ onError: setError });
+  const callPeer = calls.call
+    && conversations.flatMap(c => c.participants || []).find(p => String(p._id) === calls.call.peerId);
 
   // Every hook reports failures through setError; surface them as toasts so they
   // are visible no matter which screen is open.
@@ -281,6 +287,7 @@ export const Chat = () => {
       onUploadSuccess={handleMediaUploadSuccess}
       onOpenInfo={setInfoUserId}
       onOpenGroup={openGroupInfo}
+      onCall={calls.start}
       banner={composerBanner()}
       starred={starred}
       onSetTimer={changeChatSettings}
@@ -532,6 +539,21 @@ export const Chat = () => {
           contacts={contacts}
           displayName={displayName}
           onClose={() => setGroupInfoId(null)}
+        />
+      )}
+
+      {calls.call && (
+        <CallOverlay
+          call={calls.call}
+          localStream={calls.localStream}
+          remoteStream={calls.remoteStream}
+          muted={calls.muted}
+          name={callPeer ? displayName(callPeer) : 'Unknown'}
+          avatar={callPeer?.avatar}
+          onAccept={calls.accept}
+          onDecline={calls.decline}
+          onHangUp={calls.hangUp}
+          onToggleMute={calls.toggleMute}
         />
       )}
 

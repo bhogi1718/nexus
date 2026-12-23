@@ -49,3 +49,20 @@ test('the admin manages members, and removed or new members see only their share
   assert.equal((await server.request(ann, 'DELETE', `${path}/members/me`)).status, 200);
   assert.equal((await server.request(cat, 'PATCH', path, { name: 'Ours' })).status, 200);
 });
+
+test('call signals are relayed only between people who share a chat', async () => {
+  const dee = await server.signup('Dee');
+  const eli = await server.signup('Eli');
+  const a = await server.connect(dee);
+  const b = await server.connect(eli);
+  const call = () => new Promise(resolve => a.emit('call:signal', { to: eli.id, payload: 'sealed' }, resolve));
+
+  assert.equal((await call()).success, false);
+  await server.request(dee, 'POST', '/chat/contacts', { email: eli.email });
+  await server.request(dee, 'POST', '/chat/conversation', { userId: eli.id });
+  const got = new Promise(resolve => b.once('call:signal', resolve));
+  assert.equal((await call()).success, true);
+  assert.deepEqual(await got, { from: dee.id, payload: 'sealed' });
+  a.disconnect();
+  b.disconnect();
+});

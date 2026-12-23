@@ -12,7 +12,7 @@ const TIMERS = [
   { value: 90 * 24 * 60 * 60, label: '90 days' },
 ];
 
-export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = false, displayName, onOpenInfo, onOpenGroup, onSearch, onSetTimer }) => {
+export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = false, displayName, onOpenInfo, onOpenGroup, onCall, onSearch, onSetTimer }) => {
   const [choosingTimer, setChoosingTimer] = useState(false);
   if (!conversation) return null;
   const timer = conversation.disappearAfter || 0;
@@ -102,6 +102,17 @@ export const ChatHeader = ({ conversation, onBack, onClose, user, isTyping = fal
         <Icon name="lock" className="text-[14px]" />
         Encrypted
       </span>
+
+      {onCall && otherUser && !otherUser.blocked && (
+        <>
+          <IconButton label="Voice call" onClick={() => onCall(String(otherUser._id), false)}>
+            <Icon name="call" className="text-[22px]" />
+          </IconButton>
+          <IconButton label="Video call" onClick={() => onCall(String(otherUser._id), true)}>
+            <Icon name="videocam" className="text-[22px]" />
+          </IconButton>
+        </>
+      )}
 
       {onSetTimer && (
         <IconButton

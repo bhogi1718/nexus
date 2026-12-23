@@ -3,7 +3,7 @@ import Message from '../models/Message.js';
 import User from '../models/User.js';
 import { contentFits, sanitizeMessage } from './sanitizationService.js';
 import { verifyAccessToken, assertTokenCurrent } from './tokenService.js';
-import { addConnection, removeConnection, emitToUser } from './socketRegistry.js';
+import { addConnection, removeConnection, emitToUser, isUserOnline } from './socketRegistry.js';
 import { lastSeenEnabled } from './privacy.js';
 import { notifyDelivered, readConversation } from './receipts.js';
 import { expiryFor } from './expiry.js';
@@ -296,6 +296,37 @@ export const registerRealtime = (io) => {
         console.error('message:send failed:', err.message);
         reply({ success: false, error: 'Failed to send message' });
       }
+    });
+
+    // Call setup. The payload is a ratchet envelope; the server only relays it,
+    // and only between two people who already share a chat.
+    socket.on('call:signal', async (data = {}, callback) => {
+      const reply = typeof callback === 'function' ? callback : () => {};
+      try {
+        const { to, payload } = data || {};
+        if (typeof to !== 'string' || to === userId || typeof payload !== 'string' || !payload || payload.length > 20000) {
+          return reply({ success: false, error: 'Invalid call' });
+        }
+        if (isRateLimited(userId, 'call:signal', 30, 60000)) {
+          return reply({ success: false, error: 'Too many calls. Please wait a moment.' });
+        }
+        const shared = await Conversation.findOne({ type: 'private', participants: { $all: [userId, to] } });
+        const users = shared && await User.findManyByIds([userId, to]);
+        if (!shared || blockedEitherWay(users.get(userId), users.get(to))) {
+          return reply({ success: false, error: 'You cannot call this person' });
+        }
+        if (!isUserOnline(to)) return reply({ success: false, error: 'They are not online right now' });
+        emitToUser(to, 'call:signal', { from: userId, payload });
+        return reply({ success: true });
+      } catch (err) {
+        console.error('call:signal failed:', err.message);
+        return reply({ success: false, error: 'The call could not be sent' });
+      }
+    });
+
+    // Stops the ringing in this user's other tabs once one of them answers.
+    socket.on('call:taken', (data) => {
+      if (typeof data?.from === 'string') socket.to(`user:${userId}`).emit('call:taken', { from: data.from });
     });
 
     // The recipient's client confirms which messages reached the device.

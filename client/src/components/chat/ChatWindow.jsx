@@ -33,6 +33,7 @@ export const ChatWindow = ({
   onUploadSuccess,
   onOpenInfo,
   onOpenGroup,
+  onCall,
   hasMore = false,
   loadingOlder = false,
   onLoadOlder,
@@ -154,6 +155,7 @@ export const ChatWindow = ({
         displayName={displayName}
         onOpenInfo={onOpenInfo}
         onOpenGroup={onOpenGroup}
+        onCall={onCall}
         onSetTimer={onSetTimer && (value => onSetTimer(conversation._id, { disappearAfter: value }))}
         onSearch={() => setSearch(current => (current ? null : { query: '', starredOnly: false }))}
       />
