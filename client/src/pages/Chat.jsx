@@ -13,6 +13,7 @@ import { CallOverlay } from '../components/chat/CallOverlay';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { MessageContextMenu } from '../components/MessageContextMenu';
 import { ForwardModal } from '../components/ForwardModal';
+import { StatusModal } from '../components/chat/StatusModal';
 import { NewGroupModal } from '../components/chat/NewGroupModal';
 import { GroupInfoModal } from '../components/chat/GroupInfoModal';
 import { EmptyState } from '../components/EmptyState';
@@ -50,6 +51,7 @@ export const Chat = () => {
   const [infoUserId, setInfoUserId] = useState(null);
   const [forwarding, setForwarding] = useState(null);
   const [newGroup, setNewGroup] = useState(false);
+  const [showStatus, setShowStatus] = useState(false);
   const [groupInfoId, setGroupInfoId] = useState(null);
 
   const {
@@ -144,6 +146,10 @@ export const Chat = () => {
   const openNewGroup = () => {
     loadContacts();
     setNewGroup(true);
+  };
+  const openStatus = () => {
+    loadContacts();
+    setShowStatus(true);
   };
   const openGroupInfo = (conversationId) => {
     loadContacts();
@@ -365,6 +371,7 @@ export const Chat = () => {
             user={user}
             onOpenContacts={loadContacts}
             onNewGroup={openNewGroup}
+            onOpenStatus={openStatus}
             onOpenContactInfo={setInfoUserId}
             loadingConversations={loading}
             contactEmail={contactEmail}
@@ -407,10 +414,16 @@ export const Chat = () => {
                         onChange={handleSearch}
                         aria-label="Search conversations"
                       />
-                      <button type="button" onClick={openNewGroup} className="mt-sm flex items-center gap-1 text-body-sm font-semibold text-primary">
-                        <Icon name="group_add" className="text-[18px]" />
-                        New group
-                      </button>
+                      <div className="mt-sm flex gap-md">
+                        <button type="button" onClick={openNewGroup} className="flex items-center gap-1 text-body-sm font-semibold text-primary">
+                          <Icon name="group_add" className="text-[18px]" />
+                          New group
+                        </button>
+                        <button type="button" onClick={openStatus} className="flex items-center gap-1 text-body-sm font-semibold text-primary">
+                          <Icon name="motion_photos_on" className="text-[18px]" />
+                          Status
+                        </button>
+                      </div>
                     </div>
                     {loading ? (
                       <SkeletonList count={6} />
@@ -519,6 +532,8 @@ export const Chat = () => {
           onForward={(message) => { setForwarding(message); setContextMenu(null); }}
         />
       )}
+
+      {showStatus && <StatusModal user={user} contacts={contacts} onClose={() => setShowStatus(false)} />}
 
       <NewGroupModal
         isOpen={newGroup}

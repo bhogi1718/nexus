@@ -47,7 +47,7 @@ Rule for every feature: message content stays end-to-end encrypted. If a feature
 - [ ] Multi-device with encrypted key backup
 - [x] Group chats with end-to-end encryption (up to 32 people; each message encrypted once per member)
 - [x] One-to-one voice and video calls (WebRTC, call setup end-to-end encrypted; STUN only)
-- [ ] Status / stories
+- [x] Text status updates, end-to-end encrypted, gone after 24 hours
 - [x] Usernames
 
 ## Already in Nexus

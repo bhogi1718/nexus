@@ -66,3 +66,24 @@ test('call signals are relayed only between people who share a chat', async () =
   a.disconnect();
   b.disconnect();
 });
+
+test('a status reaches only chosen contacts who have added its author', async () => {
+  const fay = await server.signup('Fay');
+  const gus = await server.signup('Gus');
+  const add = (who, other) => server.request(who, 'POST', '/chat/contacts', { email: other.email });
+  const list = async (who) => (await server.request(who, 'GET', '/chat/status')).body.statuses;
+  const content = JSON.stringify({ t: 'nexus.group', v: 1, to: { [gus.id]: 'sealed' } });
+
+  assert.equal((await server.request(fay, 'POST', '/chat/status', { content: 'plain' })).status, 400);
+  assert.equal((await server.request(fay, 'POST', '/chat/status', { content })).status, 400);
+  await add(fay, gus);
+  const { statusId } = (await server.request(fay, 'POST', '/chat/status', { content })).body;
+
+  // Gus hasn't added Fay, so nothing is pushed at him.
+  assert.equal((await list(gus)).length, 0);
+  await add(gus, fay);
+  assert.equal((await list(gus))[0].content, content);
+  assert.equal((await server.request(gus, 'DELETE', `/chat/status/${statusId}`)).status, 404);
+  assert.equal((await server.request(fay, 'DELETE', `/chat/status/${statusId}`)).status, 200);
+  assert.equal((await list(gus)).length, 0);
+});

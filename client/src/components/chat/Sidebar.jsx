@@ -14,6 +14,7 @@ export const Sidebar = ({
   user,
   onOpenContacts,
   onNewGroup,
+  onOpenStatus,
   onOpenContactInfo,
   contactEmail,
   setContactEmail,
@@ -66,6 +67,9 @@ export const Sidebar = ({
       <div className="px-md pt-md pb-sm flex items-center justify-between">
         <h2 className="text-display-md font-display">Chats</h2>
         <div className="flex items-center gap-xs">
+          <IconButton label="Status" onClick={onOpenStatus}>
+            <Icon name="motion_photos_on" className="text-[22px]" />
+          </IconButton>
           <IconButton label="New group" onClick={onNewGroup}>
             <Icon name="group_add" className="text-[22px]" />
           </IconButton>
