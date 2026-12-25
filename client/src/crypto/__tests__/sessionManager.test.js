@@ -75,6 +75,9 @@ vi.mock('../store', () => {
     loadFlag: async (n) => Boolean(db().get(`flag:${n}`)),
     saveFlag: async (n) => { db().set(`flag:${n}`, true); },
     wipeAll: async () => { db().clear(); },
+    dropKeys: async () => {
+      for (const k of [...db().keys()]) if (k === 'identity' || k.startsWith('s:')) db().delete(k);
+    },
     allKeys: async () => [...db().keys()],
     saveExpiry: async () => {},
     purgeExpired: async () => {},
@@ -196,6 +199,33 @@ describe('session manager', () => {
     const identity = stores.get('bob').get('identity');
     // Only the key retired at day 40 is kept; the one retired at day 8 is gone.
     expect(identity.oldSignedPreKeys).toHaveLength(1);
+  });
+
+  it('carries on a conversation started before multi-device', async () => {
+    const alice = await device('alice');
+    const bob = await device('bob');
+    await bob.read('alice', await alice.send('bob', 'one'));
+    await alice.read('bob', await bob.send('alice', 'two'));
+
+    // Put both stores and the server back the way the old version left them.
+    for (const [name, peer] of [['alice', 'bob'], ['bob', 'alice']]) {
+      const db = stores.get(name);
+      const [key] = [...db.keys()].filter(k => k.startsWith(`s:${peer}:`));
+      db.set(`s:${peer}`, db.get(key));
+      db.delete(key);
+      const pinned = atob(listFor(peer)[0].identityKeyDh);
+      db.set(`pin:${peer}`, { identityKeyDh: Uint8Array.from(pinned, c => c.charCodeAt(0)), changed: false });
+      listFor(name)[0].sid = null;
+    }
+
+    expect((await alice.boot()).status).toBe('ready');
+    expect((await bob.boot()).status).toBe('ready');
+    expect((await alice.as(() => alice.sm.syncPeerIdentity('bob', keysOf('bob')))).changed).toBe(false);
+    const next = await alice.send('bob', 'three');
+    expect(await bob.read('alice', next)).toBe('three');
+    expect(await alice.read('bob', await bob.send('alice', 'four'))).toBe('four');
+    // The old session carried on: no new handshake.
+    expect(stores.get('bob').has('s:alice')).toBe(false);
   });
 
   it('brings history to a new device from a backup, without copying keys', async () => {

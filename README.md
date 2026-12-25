@@ -60,7 +60,9 @@ cd server && npm test       # API end to end, against a temporary in-memory data
 
 Primitives come from TweetNaCl (X25519, Ed25519, XSalsa20-Poly1305) and WebCrypto (HKDF, HMAC). Keys and session state are kept in the browser's IndexedDB. The protocol has unit tests with test vectors in `client/src/crypto/__tests__`.
 
-**Scope, stated plainly:** text and file attachments in one-to-one chats are end-to-end encrypted. The server still sees who is talking to whom, when, and roughly how large an attachment is. Encrypted attachments are limited to 10 MB. Encryption keys are per browser, so signing in on a new device starts fresh sessions.
+**Scope, stated plainly:** text and file attachments in one-to-one chats are end-to-end encrypted. The server still sees who is talking to whom, when, and roughly how large an attachment is. Encrypted attachments are limited to 10 MB. Group chats, calls and status updates use the same per-device encryption.
+
+**Several devices:** up to five per account, each with its own keys; a message is encrypted once for every device that should read it. A new device needs a fresh email code and approval from a device already linked, and contacts see a "security code changed" warning. A newly linked device only receives new messages (older ones can be imported from an encrypted backup). Approval is enforced by the server, so comparing safety numbers is still how you detect a dishonest server.
 
 ## Tech stack
 

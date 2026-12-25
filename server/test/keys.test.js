@@ -87,3 +87,23 @@ test('logging out ends only that device, and a lost account can start over', asy
   assert.equal((await api(bob, 'GET', '/keys/devices')).status, 401);
   assert.equal((await api(fresh, 'GET', '/keys/devices')).body.devices.length, 1);
 });
+
+test('an account from before multi-device keeps its keys and stays trusted', async () => {
+  const bob = await server.signup('Old');
+  const api = server.request;
+  const old = newDevice(6)(bob);
+  await server.asSingleDevice(bob.id, {
+    identityKeyDh: old.identityKeyDh,
+    identityKeySig: old.identityKeySig,
+    signedPreKey: old.signedPreKey,
+    oneTimePreKeys: old.oneTimePreKeys,
+  });
+
+  const [device] = (await api(bob, 'GET', '/keys/devices')).body.devices;
+  assert.equal(device.approved, true);
+  assert.equal(device.current, false);
+  // Its own browser proves the key and takes it over, with no approval step.
+  const claimed = await api(bob, 'POST', '/keys/bundle', old);
+  assert.equal(claimed.body.approved, true);
+  assert.equal((await api(bob, 'GET', '/keys/devices')).body.devices[0].current, true);
+});

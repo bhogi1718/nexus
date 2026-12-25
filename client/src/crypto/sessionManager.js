@@ -29,6 +29,7 @@ import {
   loadFlag,
   saveFlag,
   wipeAll,
+  dropKeys,
 } from './store';
 
 const LOW_WATER_MARK = 10;
@@ -160,7 +161,7 @@ export const bootstrap = async (user, { reset = false } = {}) => {
 
   // Removed from the account since it was last here: its keys are dead.
   if (!mine && identity.published && !reset) {
-    await wipeAll();
+    await dropKeys();
     identityPromise = null;
     identity = await ensureIdentity();
   }

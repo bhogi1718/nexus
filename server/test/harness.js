@@ -128,5 +128,12 @@ export async function startServer(port = 5099, env = {}) {
     await db.close();
   };
 
-  return { base, request, loginCode, signup, connect, next, emit, pair, expire, stop };
+  /** Rewrites a user as one from before multi-device: keys on the user itself. */
+  const asSingleDevice = async (userId, keys) => {
+    const db = await mongoose.createConnection(mongo.getUri('nexus-test')).asPromise();
+    await db.collection('users').updateOne({ userId }, { $set: keys, $unset: { devices: 1 } });
+    await db.close();
+  };
+
+  return { base, request, loginCode, signup, connect, next, emit, pair, expire, asSingleDevice, stop };
 }

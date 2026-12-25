@@ -63,6 +63,13 @@ export const purgeExpired = async (now = Date.now()) => {
 export const loadFlag = async (name) => Boolean(await get(`flag:${name}`, db));
 export const saveFlag = (name) => set(`flag:${name}`, true, db);
 
+/** Drops this device's identity and sessions, keeping the decrypted history. */
+export const dropKeys = async () => {
+  for (const name of await keys(db)) {
+    if (name === 'identity' || (typeof name === 'string' && name.startsWith('session:'))) await del(name, db);
+  }
+};
+
 /** Removes every key and session on this device (used on sign-out). */
 export const wipeAll = async () => {
   vaultKeyPromise = null;
