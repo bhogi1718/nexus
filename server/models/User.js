@@ -1,6 +1,20 @@
 import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 
+// One entry per linked browser or phone, each with its own keys.
+const deviceSchema = new mongoose.Schema({
+  deviceId: String,
+  identityKeyDh: String,
+  identityKeySig: String,
+  signedPreKey: { keyId: Number, publicKey: String, signature: String },
+  oneTimePreKeys: { type: [{ _id: false, keyId: Number, publicKey: String }], default: [] },
+  label: String,
+  approved: { type: Boolean, default: false },
+  // Login session this device signs in with; only that session may manage it.
+  sid: String,
+  linkedAt: String,
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
   userId: { type: String, default: uuidv4, unique: true, index: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -20,6 +34,9 @@ const userSchema = new mongoose.Schema({
     signature: { type: String, default: null },
   },
   oneTimePreKeys: { type: [{ _id: false, keyId: Number, publicKey: String }], default: [] },
+  devices: { type: [deviceSchema], default: [] },
+  // Sessions ended by logging out or unlinking a device.
+  revokedSids: { type: [String], default: [] },
   contacts: { type: [String], default: [] },
   contactNicknames: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
   blockedUsers: { type: [String], default: [] },
@@ -144,62 +161,44 @@ export class User {
     return toPlain(doc);
   }
 
-  static async publishKeys(userId, bundle) {
+  /** Replaces the whole device list. */
+  static async setDevices(userId, devices) {
+    // The first approved device's key is mirrored for anything that only needs to
+    // know whether this account has encryption at all.
+    const primary = devices.find(d => d.approved);
     const doc = await UserModel.findOneAndUpdate(
       { userId },
-      {
-        $set: {
-          identityKeyDh: bundle.identityKeyDh,
-          identityKeySig: bundle.identityKeySig,
-          signedPreKey: bundle.signedPreKey,
-          oneTimePreKeys: bundle.oneTimePreKeys,
-        },
-      },
+      { $set: { devices, identityKeyDh: primary?.identityKeyDh || null } },
       { new: true }
     );
     return toPlain(doc);
   }
 
-  static async setSignedPreKey(userId, signedPreKey) {
-    const doc = await UserModel.findOneAndUpdate({ userId }, { $set: { signedPreKey } }, { new: true });
-    return toPlain(doc);
-  }
-
-  static async addOneTimePreKeys(userId, keys, cap) {
-    const current = await UserModel.findOne({ userId }, { oneTimePreKeys: 1 });
-    if (!current) return null;
-    const combined = [...current.oneTimePreKeys.map(k => ({ keyId: k.keyId, publicKey: k.publicKey })), ...keys];
-    const kept = combined.slice(-cap);
-    const doc = await UserModel.findOneAndUpdate({ userId }, { $set: { oneTimePreKeys: kept } }, { new: true });
-    return toPlain(doc);
-  }
-
-  static async countOneTimePreKeys(userId) {
-    const doc = await UserModel.findOne({ userId }, { oneTimePreKeys: 1 });
-    return doc?.oneTimePreKeys?.length || 0;
+  static async updateDevice(userId, deviceId, fields) {
+    const set = Object.fromEntries(Object.entries(fields).map(([k, v]) => [`devices.$.${k}`, v]));
+    await UserModel.updateOne({ userId, 'devices.deviceId': deviceId }, { $set: set });
   }
 
   /**
-   * Takes one one-time prekey out of the pool. Retries if another request claimed
-   * the same key first, so no key is ever handed to two people.
+   * Takes one one-time prekey from a device's pool. Retries if another request
+   * claimed the same key first, so no key is ever handed to two people.
    */
-  static async claimOneTimePreKey(userId) {
+  static async claimOneTimePreKey(userId, deviceId) {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const doc = await UserModel.findOne({ userId }, { oneTimePreKeys: 1 });
-      const candidate = doc?.oneTimePreKeys?.[0];
+      const doc = await UserModel.findOne({ userId }, { devices: 1 });
+      const candidate = doc?.devices.find(d => d.deviceId === deviceId)?.oneTimePreKeys[0];
       if (!candidate) return null;
-      const won = await UserModel.findOneAndUpdate(
-        { userId, 'oneTimePreKeys.keyId': candidate.keyId },
-        { $pull: { oneTimePreKeys: { keyId: candidate.keyId } } }
+      const won = await UserModel.updateOne(
+        { userId, devices: { $elemMatch: { deviceId, 'oneTimePreKeys.keyId': candidate.keyId } } },
+        { $pull: { 'devices.$.oneTimePreKeys': { keyId: candidate.keyId } } }
       );
-      if (won) return { keyId: candidate.keyId, publicKey: candidate.publicKey };
+      if (won.modifiedCount) return { keyId: candidate.keyId, publicKey: candidate.publicKey };
     }
     return null;
   }
 
-  static async findKeyMaterial(userId) {
-    const doc = await UserModel.findOne({ userId }, { identityKeyDh: 1, identityKeySig: 1, signedPreKey: 1 });
-    return doc ? toPlain(doc) : null;
+  static async revokeSession(userId, sid) {
+    await UserModel.updateOne({ userId }, { $push: { revokedSids: { $each: [sid], $slice: -50 } } });
   }
 }
 

@@ -59,6 +59,7 @@ const httpServer = createServer(app);
 const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000').split(',');
 
 const io = new Server(httpServer, {
+  maxHttpBufferSize: 1.2e6, // one encrypted copy per recipient device
   cors: {
     origin: corsOrigins,
     credentials: true,
@@ -128,7 +129,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '600kb' })); // group messages carry a copy per member
+app.use(express.json({ limit: '1mb' })); // messages carry a copy per recipient device
 
 app.use((req, res, next) => {
   if (!isDBConnected() && req.path !== '/' && req.path !== '/api/health') {

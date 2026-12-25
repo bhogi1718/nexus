@@ -216,15 +216,14 @@ export const useChatSocket = ({
         latest.current.loadConversations();
       }),
 
-      // A contact moved to a new device: drop the old session now, then update
-      // their key so the open chat shows the warning.
-      subscribe('keys:changed', async ({ userId, identityKeyDh }) => {
-        await syncPeerIdentity(String(userId), identityKeyDh)
+      // Someone added or removed a device (or you did, on another one).
+      subscribe('keys:changed', async ({ userId, deviceKeys }) => {
+        await syncPeerIdentity(String(userId), deviceKeys)
           .catch(err => console.error('Key check failed:', err));
         setConversations(prev => prev.map(conv => ({
           ...conv,
           participants: conv.participants.map(p =>
-            (String(p._id) === String(userId) ? { ...p, identityKeyDh } : p)),
+            (String(p._id) === String(userId) ? { ...p, deviceKeys } : p)),
         })));
       }),
 

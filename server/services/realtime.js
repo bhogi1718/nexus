@@ -2,7 +2,8 @@ import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import User from '../models/User.js';
 import { contentFits, sanitizeMessage } from './sanitizationService.js';
-import { verifyAccessToken, assertTokenCurrent } from './tokenService.js';
+import { approvedDevices } from './devices.js';
+import { verifyAccessToken, assertTokenCurrent, LEGACY_SID } from './tokenService.js';
 import { addConnection, removeConnection, emitToUser, isUserOnline } from './socketRegistry.js';
 import { lastSeenEnabled } from './privacy.js';
 import { notifyDelivered, readConversation } from './receipts.js';
@@ -108,13 +109,26 @@ const toWire = (message, sender, clientId) => {
 
 export { toWire };
 
-// People chatting with this user hold a session for the old device; without
-// this they keep encrypting to it until they happen to reload.
-export const announceKeyChange = async (userId, identityKeyDh) => {
-  for (const id of await audienceFor(userId)) emitToUser(id, 'keys:changed', { userId, identityKeyDh });
+// People chatting with this user hold their device list; without this they keep
+// encrypting to the old one until they happen to reload. Their own other devices
+// need it too.
+export const announceKeyChange = async (userId) => {
+  const user = await User.findById(userId);
+  const deviceKeys = approvedDevices(user).map(d => d.identityKeyDh);
+  for (const id of [userId, ...await audienceFor(userId)]) emitToUser(id, 'keys:changed', { userId, deviceKeys });
 };
 
 let server = null;
+
+/** Signs one browser out: its tokens stop working and its connections close. */
+export const endSession = async (userId, sid) => {
+  if (!sid) return;
+  await User.revokeSession(userId, sid);
+  if (!server) return;
+  for (const socket of await server.in(`user:${userId}`).fetchSockets()) {
+    if (socket.data.sid === sid) socket.disconnect(true);
+  }
+};
 
 /** Cuts a removed member's open connections off from a conversation. */
 export const removeFromRoom = async (userId, conversationId) => {
@@ -134,6 +148,7 @@ export const registerRealtime = (io) => {
       const decoded = verifyAccessToken(token);
       await assertTokenCurrent(decoded);
       socket.userId = decoded.userId;
+      socket.data.sid = decoded.sid || LEGACY_SID;
       next();
     } catch {
       next(new Error('Invalid token'));
@@ -304,7 +319,7 @@ export const registerRealtime = (io) => {
       const reply = typeof callback === 'function' ? callback : () => {};
       try {
         const { to, payload } = data || {};
-        if (typeof to !== 'string' || to === userId || typeof payload !== 'string' || !payload || payload.length > 20000) {
+        if (typeof to !== 'string' || to === userId || typeof payload !== 'string' || !payload || payload.length > 100000) {
           return reply({ success: false, error: 'Invalid call' });
         }
         if (isRateLimited(userId, 'call:signal', 30, 60000)) {

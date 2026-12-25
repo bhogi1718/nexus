@@ -1,20 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { encodeGroup, parseGroup, myEnvelope, envelopesIn } from '../groupMessage';
+import { encodeBundle, parseBundle, envelopesIn, addressOf } from '../groupMessage';
 
-describe('group messages', () => {
-  const wire = encodeGroup({ bob: 'for-bob', carol: 'for-carol' });
-
-  it('gives each member only their own copy', () => {
-    expect(myEnvelope(wire, 'bob', false)).toBe('for-bob');
-    expect(myEnvelope(wire, 'carol', false)).toBe('for-carol');
-    expect(myEnvelope(wire, 'dave', false)).toBeUndefined();
+describe('message bundles', () => {
+  it('carries the sending device and one envelope per receiving device', () => {
+    const wire = encodeBundle('d1', { [addressOf('bob', 'd2')]: 'for-phone', [addressOf('bob', 'd3')]: 'for-laptop' });
+    expect(parseBundle(wire)).toEqual({ from: 'd1', to: { 'bob:d2': 'for-phone', 'bob:d3': 'for-laptop' } });
+    expect(envelopesIn(wire)).toEqual(['for-phone', 'for-laptop']);
   });
 
-  it('lets the sender use any copy, and leaves other content alone', () => {
-    expect(myEnvelope(wire, 'alice', true)).toBe('for-bob');
-    expect(myEnvelope('plain-envelope', 'bob', false)).toBe('plain-envelope');
-    expect(envelopesIn(wire)).toEqual(['for-bob', 'for-carol']);
+  it('leaves other content alone', () => {
     expect(envelopesIn('one')).toEqual(['one']);
-    expect(parseGroup('{"t":"nexus.group"')).toBeNull();
+    expect(parseBundle('plain-envelope')).toBeNull();
+    expect(parseBundle('{"t":"nexus.group"')).toBeNull();
+    expect(parseBundle('{"t":"nexus.group","to":{}}')).toBeNull();
   });
 });

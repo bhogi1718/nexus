@@ -1,9 +1,8 @@
-// Passphrase-protected backup of this device's keys, sessions and decrypted
-// history, so an account can move to a new device (or survive a log-out) without
-// losing its conversations. The file is encrypted in the browser and never sent
+// Passphrase-protected backup of this device's decrypted history, so a newly
+// linked device (or the same one after a log-out) can show older messages. The file is encrypted in the browser and never sent
 // anywhere; whoever holds it AND the passphrase can read the account's messages,
 // so the passphrase is the only thing standing between the file and an attacker.
-import { dumpAll, restoreAll } from './store';
+import { dumpHistory, importHistory } from './store';
 import { seal, unseal } from './vault';
 import { toBase64, fromBase64 } from './primitives';
 
@@ -32,8 +31,8 @@ export const createBackup = async (passphrase, ownerId) => {
   if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE_LENGTH) {
     throw new BackupError(`Use a passphrase of at least ${MIN_PASSPHRASE_LENGTH} characters`);
   }
-  const entries = await dumpAll();
-  if (!entries.identity) throw new BackupError('There are no keys on this device to back up');
+  const entries = await dumpHistory();
+  if (!Object.keys(entries).length) throw new BackupError('There are no messages on this device to back up yet');
 
   const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
   const key = await deriveKey(passphrase, salt, ITERATIONS);
@@ -63,7 +62,7 @@ const parse = (text) => {
   return file;
 };
 
-/** Replaces this device's keys and history with a backup made for the same account. */
+/** Adds the history in a backup made for the same account to this device. */
 export const restoreBackup = async (text, passphrase, ownerId) => {
   const file = parse(text);
   let payload;
@@ -75,6 +74,6 @@ export const restoreBackup = async (text, passphrase, ownerId) => {
     throw new BackupError('Wrong passphrase, or the file is damaged');
   }
   if (payload?.ownerId !== String(ownerId)) throw new BackupError('This backup belongs to a different account');
-  if (!payload.entries?.identity) throw new BackupError('This backup has no keys in it');
-  await restoreAll(payload.entries);
+  if (!payload.entries || typeof payload.entries !== 'object') throw new BackupError('This backup has no messages in it');
+  await importHistory(payload.entries);
 };

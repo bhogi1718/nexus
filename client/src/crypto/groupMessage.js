@@ -1,28 +1,24 @@
-// A group message is one ordinary pairwise envelope per member, bundled
-// together: every member reads only the copy made for them.
+// One encrypted message is one ordinary pairwise envelope per receiving device,
+// bundled together: each device reads only the copy made for it. Used for every
+// chat, since both people in a private one may have several devices. `from` is
+// the sending device, so the receiver knows which session to use.
 const TYPE = 'nexus.group';
 
-export const encodeGroup = (envelopes) => JSON.stringify({ t: TYPE, v: 1, to: envelopes });
+export const addressOf = (userId, deviceId) => `${userId}:${deviceId}`;
 
-export const parseGroup = (content) => {
+export const encodeBundle = (from, envelopes) => JSON.stringify({ t: TYPE, v: 2, from, to: envelopes });
+
+/** { from, to } for a bundle, or null for anything else. */
+export const parseBundle = (content) => {
   if (typeof content !== 'string' || !content.startsWith(`{"t":"${TYPE}"`)) return null;
   try {
-    const { to } = JSON.parse(content);
-    return to && typeof to === 'object' && Object.keys(to).length ? to : null;
+    const { from, to } = JSON.parse(content);
+    if (!to || typeof to !== 'object' || !Object.keys(to).length) return null;
+    return { from: typeof from === 'string' ? from : null, to };
   } catch {
     return null;
   }
 };
 
-/**
- * The envelope this device should open: its own copy, or for a message it sent
- * itself any copy (the cached text is the same for all of them).
- */
-export const myEnvelope = (content, myId, fromMe) => {
-  const to = parseGroup(content);
-  if (!to) return content;
-  return fromMe ? Object.values(to)[0] : to[String(myId)];
-};
-
-/** Every envelope inside a message, so expiry can be noted on each cached copy. */
-export const envelopesIn = (content) => Object.values(parseGroup(content) || { one: content });
+/** Every envelope inside a message (or the message itself, if it is a single one). */
+export const envelopesIn = (content) => Object.values(parseBundle(content)?.to || { one: content });

@@ -1,3 +1,4 @@
+import { approvedDevices } from '../services/devices.js';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import User from '../models/User.js';
@@ -22,6 +23,8 @@ const formatUser = (user, viewer) => user ? {
   status: visibleAbout(user, viewer),
   // Public identity key, shown in safety numbers.
   identityKeyDh: user.identityKeyDh || null,
+  // One public identity key per linked device, for safety numbers.
+  deviceKeys: approvedDevices(user).map(d => d.identityKeyDh),
   ...(blockedEitherWay(viewer, user) ? { isOnline: false, lastSeen: null } : visiblePresence(user, viewer)),
   // Only the viewer's own block is ever reported.
   blocked: Boolean(viewer?.blockedUsers?.includes(user.userId)),

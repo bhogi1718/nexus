@@ -19,9 +19,11 @@ export const formatSelf = (user) => ({
     readReceipts: user.settings?.readReceipts !== false,
     showLastSeen: user.settings?.showLastSeen !== false,
     aboutVisibility: user.settings?.aboutVisibility || 'everyone',
-    aboutVisibility: user.settings?.aboutVisibility || 'everyone',
   },
 });
+import { loadDevices } from '../services/devices.js';
+import { announceKeyChange, endSession } from '../services/realtime.js';
+import { emitToUser } from '../services/socketRegistry.js';
 import { generateAndSaveOTP, verifyOTP } from '../services/emailOtpService.js';
 import { generateTokens, generatePinToken, verifyRefreshToken } from '../services/tokenService.js';
 
@@ -164,10 +166,17 @@ export const verifyOTPAndLogin = async (req, res) => {
   }
 };
 
-// Revokes every token issued so far, on all devices.
+// Signs out this browser only and unlinks it; other devices stay signed in.
 export const logout = async (req, res) => {
   try {
-    await User.bumpTokenVersion(req.userId);
+    const found = await loadDevices(req.userId);
+    if (found?.devices.some(d => d.sid === req.sid)) {
+      await User.setDevices(req.userId, found.devices.filter(d => d.sid !== req.sid));
+      await announceKeyChange(req.userId)
+        .catch(err => console.error('Announcing a key change failed:', err.message));
+      emitToUser(req.userId, 'devices:changed', {});
+    }
+    await endSession(req.userId, req.sid);
     res.status(200).json({ message: 'Logout successful' });
   } catch (error) {
     console.error('Logout error:', error);

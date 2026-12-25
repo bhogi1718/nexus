@@ -1,4 +1,4 @@
-import { verifyAccessToken, assertTokenCurrent, isFreshLogin } from '../services/tokenService.js';
+import { verifyAccessToken, assertTokenCurrent, isFreshLogin, LEGACY_SID } from '../services/tokenService.js';
 
 export const verifyToken = async (req, res, next) => {
   try {
@@ -11,6 +11,7 @@ export const verifyToken = async (req, res, next) => {
     const decoded = verifyAccessToken(token);
     await assertTokenCurrent(decoded);
     req.userId = decoded.userId;
+    req.sid = decoded.sid || LEGACY_SID;
     req.freshLogin = isFreshLogin(decoded);
     next();
   } catch (error) {

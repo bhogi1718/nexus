@@ -1,7 +1,7 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { authAPI } from '../services/api';
-import { initializeSocket, disconnectSocket } from '../services/socket';
-import { bootstrap, wipe, restoreKeyBackup } from '../crypto/sessionManager';
+import { initializeSocket, disconnectSocket, subscribe } from '../services/socket';
+import { bootstrap, wipe } from '../crypto/sessionManager';
 
 export const AuthContext = createContext();
 
@@ -52,39 +52,39 @@ export const AuthProvider = ({ children }) => {
 
   // Encryption identity for whoever is signed in. Failure is not fatal here:
   // the chat shows an error when a message can't be encrypted or opened.
-  // 'checking' until we know whether this browser holds the account's keys;
-  // 'takeover' when the account's keys live elsewhere and the person must choose.
+  // 'checking' until we know whether this browser is a linked device; 'pending'
+  // or 'reauth' while it isn't.
   const [keyStatus, setKeyStatus] = useState('checking');
+  const [deviceId, setDeviceId] = useState(null);
   const userId = user?.id;
-  useEffect(() => {
-    if (!userId) {
-      setKeyStatus('checking');
-      return;
-    }
-    setKeyStatus('checking');
-    bootstrap(user)
-      .then(({ status }) => setKeyStatus(status))
-      .catch(err => {
-        // Not fatal: the chat shows an error when a message can't be encrypted or opened.
-        console.error('Encryption setup failed:', err);
-        setKeyStatus('ready');
-      });
-    // Only the account matters here, not profile edits.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+  const checkDevice = useCallback(async (options) => {
+    const result = await bootstrap({ id: userId }, options);
+    setDeviceId(result.deviceId || null);
+    setKeyStatus(result.status);
   }, [userId]);
 
-  // "Use this device": publish new keys here; the other device stops receiving.
-  const takeOverAccount = async () => {
-    await bootstrap(user, { takeOver: true });
-    setKeyStatus('ready');
-  };
+  useEffect(() => {
+    setKeyStatus('checking');
+    if (!userId) return;
+    checkDevice().catch(err => {
+      // Not fatal: the chat shows an error when a message can't be encrypted or opened.
+      console.error('Encryption setup failed:', err);
+      setKeyStatus('ready');
+    });
+  }, [userId, checkDevice]);
 
-  // Bring the account's keys and history over from a backup file.
-  const restoreFromBackup = async (text, passphrase) => {
-    await restoreKeyBackup(text, passphrase);
-    await bootstrap(user, { takeOver: true });
-    setKeyStatus('ready');
-  };
+  // Waiting for another device to approve this one.
+  useEffect(() => {
+    if (keyStatus !== 'pending') return undefined;
+    const check = () => checkDevice().catch(err => console.error('Device check failed:', err));
+    const off = subscribe('devices:changed', check);
+    const timer = setInterval(check, 15000);
+    return () => { off(); clearInterval(timer); };
+  }, [keyStatus, checkDevice]);
+
+  // Every other device is gone: start over with only this one.
+  const startFresh = () => checkDevice({ reset: true });
 
   // For OTP flows where the API call happens in the page component
   const loginWithToken = (newAccessToken, newRefreshToken, newUser) => {
@@ -113,7 +113,7 @@ export const AuthProvider = ({ children }) => {
   const updateUser = (patch) => setUser(prev => (prev ? { ...prev, ...patch } : prev));
 
   return (
-    <AuthContext.Provider value={{ user, loading, accessToken, loginWithToken, logout, updateUser, keyStatus, takeOverAccount, restoreFromBackup }}>
+    <AuthContext.Provider value={{ user, loading, accessToken, loginWithToken, logout, updateUser, keyStatus, deviceId, startFresh }}>
       {children}
     </AuthContext.Provider>
   );

@@ -5,7 +5,7 @@ import { syncPeerIdentity } from '../crypto/sessionManager';
 export const syncPeerKeys = (conversations, myId) => Promise.all(
   conversations
     .flatMap(c => c.participants || [])
-    .filter(p => p.identityKeyDh && String(p._id) !== String(myId))
-    .map(p => syncPeerIdentity(String(p._id), p.identityKeyDh)
+    .filter(p => p.deviceKeys?.length && String(p._id) !== String(myId))
+    .map(p => syncPeerIdentity(String(p._id), p.deviceKeys)
       .catch(err => console.error('Key check failed:', err))),
 );

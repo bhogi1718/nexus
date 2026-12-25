@@ -1,8 +1,8 @@
-import { decryptFrom, cachedPlaintext, noteExpiry } from '../crypto/sessionManager';
+import { decryptFrom, noteExpiry } from '../crypto/sessionManager';
 import { looksLikeEnvelope } from '../crypto/envelope';
 import { decodeDescriptor } from '../crypto/attachment';
 import { applyPayload } from './payload';
-import { parseGroup, myEnvelope } from '../crypto/groupMessage';
+import { parseBundle } from '../crypto/groupMessage';
 
 // Ciphertext from the encryption scheme used before this one. Its keys are gone,
 // so it can only ever be shown as "encrypted".
@@ -29,32 +29,26 @@ const withAttachment = (message) => {
 };
 
 /**
- * Turns an encrypted message into its text. Our own messages come from the local
- * cache (their keys are destroyed once used); everyone else's go through their
- * session. Anything this device can't open is marked `undecryptable`, never shown raw.
+ * Turns an encrypted message into its text: from the local cache if this device
+ * sent or has already opened it, otherwise through the sending device's session.
+ * Anything this device can't open is marked `undecryptable`, never shown raw.
  */
-export const decryptMessageIfNeeded = async (message, conversation, user) => {
+export const decryptMessageIfNeeded = async (message, conversation) => {
   const content = message?.content;
   if (typeof content !== 'string' || !content) return message;
   if (!conversation) return message;
 
-  const fromMe = senderId(message) === String(user?.id);
-  const isGroup = conversation.type === 'group';
-  // In a group only the per-member bundle is accepted.
-  if (isGroup && !parseGroup(content)) return { ...message, undecryptable: true };
-  const envelope = isGroup ? myEnvelope(content, user?.id, fromMe) : content;
-  if (!envelope) return { ...message, undecryptable: true };
-
-  if (!looksLikeEnvelope(envelope)) {
-    return looksLikeLegacyCiphertext(envelope) ? { ...message, undecryptable: true } : message;
+  if (!parseBundle(content)) {
+    // In a group only the per-device bundle is accepted.
+    if (conversation.type === 'group') return { ...message, undecryptable: true };
+    if (!looksLikeEnvelope(content)) {
+      return looksLikeLegacyCiphertext(content) ? { ...message, undecryptable: true } : message;
+    }
   }
 
   try {
-    const text = fromMe
-      ? await cachedPlaintext(envelope)
-      : await decryptFrom(senderId(message), envelope);
-    if (text === undefined) return { ...message, undecryptable: true };
-    if (message.expiresAt) await noteExpiry(envelope, message.expiresAt).catch(() => {});
+    const text = await decryptFrom(senderId(message), content);
+    if (message.expiresAt) await noteExpiry(content, message.expiresAt).catch(() => {});
     return applyPayload(withAttachment({ ...message, content: text, isDecrypted: true }));
   } catch {
     return { ...message, undecryptable: true };

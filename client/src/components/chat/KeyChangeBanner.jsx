@@ -11,13 +11,13 @@ import { syncPeerIdentity, acceptNewIdentity } from '../../crypto/sessionManager
 export const KeyChangeBanner = ({ peer, name, onVerify }) => {
   const [changed, setChanged] = useState(false);
   const peerId = peer?._id ? String(peer._id) : null;
-  const key = peer?.identityKeyDh || null;
+  const key = (peer?.deviceKeys || []).join(',');
 
   useEffect(() => {
     setChanged(false);
     if (!peerId || !key) return undefined;
     let cancelled = false;
-    syncPeerIdentity(peerId, key)
+    syncPeerIdentity(peerId, key.split(','))
       .then(({ changed: c }) => { if (!cancelled) setChanged(c); })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -36,7 +36,7 @@ export const KeyChangeBanner = ({ peer, name, onVerify }) => {
       <div className="min-w-0 flex-1">
         <p className="text-body-md font-semibold text-content">{name}'s security code changed</p>
         <p className="text-body-sm text-content-secondary text-pretty">
-          They may have signed in on a new device. Compare safety numbers before sharing anything sensitive.
+          They may have added or changed a device. Compare safety numbers before sharing anything sensitive.
         </p>
         <div className="mt-xs flex gap-xs">
           {onVerify && <Button size="sm" variant="ghost" onClick={() => onVerify(peerId)}>Compare numbers</Button>}

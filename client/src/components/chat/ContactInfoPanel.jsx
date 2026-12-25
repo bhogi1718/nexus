@@ -209,7 +209,7 @@ export const ContactInfoPanel = ({
                 )}
               </SettingGroup>
 
-              <EncryptionSection userId={userId} identityKeyDh={person.identityKeyDh} name={shownName} />
+              <EncryptionSection userId={userId} deviceKeys={person.deviceKeys} name={shownName} />
 
               <SettingGroup>
                 {person.isContact ? (

@@ -12,7 +12,7 @@ export const StatusModal = ({ user, contacts, onClose }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const refresh = () => loadStatuses(user.id)
+  const refresh = () => loadStatuses()
     .then(setStatuses)
     .catch(() => { setStatuses([]); setError('Could not load status updates'); });
 

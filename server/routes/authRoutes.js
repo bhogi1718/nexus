@@ -3,7 +3,7 @@ import { body, validationResult } from 'express-validator';
 import { logout, getProfile, sendOTP, verifyOTPAndRegister, sendOTPLogin, verifyOTPAndLogin, updateProfile, updateSettings } from '../controllers/authController.js';
 import { verifyPin, requestPinReset, setTwoStep } from '../controllers/twoStepController.js';
 import { verifyToken } from '../middleware/auth.js';
-import { verifyRefreshToken, generateTokens, assertTokenCurrent } from '../services/tokenService.js';
+import { verifyRefreshToken, generateTokens, assertTokenCurrent, LEGACY_SID } from '../services/tokenService.js';
 
 const router = express.Router();
 
@@ -75,7 +75,7 @@ router.post('/refresh', async (req, res) => {
 
     const decoded = verifyRefreshToken(refreshToken);
     const user = await assertTokenCurrent(decoded);
-    const { accessToken, refreshToken: newRefreshToken } = generateTokens(user.userId, user.tokenVersion || 0);
+    const { accessToken, refreshToken: newRefreshToken } = generateTokens(user.userId, user.tokenVersion || 0, { sid: decoded.sid || LEGACY_SID });
 
     res.json({
       accessToken,

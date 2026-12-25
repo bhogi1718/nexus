@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
@@ -10,12 +11,16 @@ import User from '../models/User.js';
 // a new encryption identity (see `isFreshLogin`).
 export const FRESH_LOGIN_WINDOW_SECONDS = 15 * 60;
 
-export const generateTokens = (userId, tokenVersion = 0, { fresh = false } = {}) => {
-  const accessToken = jwt.sign({ userId, type: 'access', tv: tokenVersion, ...(fresh && { fresh: true }) }, process.env.JWT_SECRET, {
+// `sid` names one login session (one browser), so a single device can be signed
+// out. Tokens from before it existed share the 'legacy' session.
+export const LEGACY_SID = 'legacy';
+
+export const generateTokens = (userId, tokenVersion = 0, { fresh = false, sid = randomUUID() } = {}) => {
+  const accessToken = jwt.sign({ userId, type: 'access', sid, tv: tokenVersion, ...(fresh && { fresh: true }) }, process.env.JWT_SECRET, {
     expiresIn: '1h'
   });
 
-  const refreshToken = jwt.sign({ userId, type: 'refresh', tv: tokenVersion }, process.env.JWT_SECRET, {
+  const refreshToken = jwt.sign({ userId, type: 'refresh', sid, tv: tokenVersion }, process.env.JWT_SECRET, {
     expiresIn: '7d'
   });
 
@@ -64,7 +69,8 @@ export const isFreshLogin = (decoded) =>
  */
 export const assertTokenCurrent = async (decoded) => {
   const user = await User.findById(decoded.userId);
-  if (!user || (decoded.tv || 0) !== (user.tokenVersion || 0)) {
+  if (!user || (decoded.tv || 0) !== (user.tokenVersion || 0)
+    || user.revokedSids?.includes(decoded.sid || LEGACY_SID)) {
     throw new Error('Token has been revoked');
   }
   return user;

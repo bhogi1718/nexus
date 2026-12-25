@@ -4,7 +4,7 @@ import { blockedEitherWay } from '../services/blocking.js';
 
 const LIFETIME_MS = 24 * 60 * 60 * 1000;
 const MAX_ACTIVE = 20;
-const MAX_CONTENT = 400000;
+const MAX_CONTENT = 900000;
 
 const fail = (res, status, message) => res.status(status).json({ message });
 const active = () => ({ expiresAt: { $gt: new Date() } });
@@ -15,7 +15,10 @@ export const postStatus = async (req, res) => {
     let to;
     try {
       const parsed = JSON.parse(content);
-      if (parsed?.t === 'nexus.group' && content.length <= MAX_CONTENT) to = Object.keys(parsed.to || {});
+      if (parsed?.t === 'nexus.group' && content.length <= MAX_CONTENT) {
+        // Keys are "userId:deviceId".
+        to = [...new Set(Object.keys(parsed.to || {}).map(k => k.split(':')[0]))];
+      }
     } catch {
       // Falls through to the refusal below.
     }

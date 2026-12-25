@@ -23,7 +23,7 @@ export const ProtectedRoute = ({ children }) => {
   }
 
   // The account's keys are on another device: choose before anything is published.
-  if (keyStatus === 'takeover') return <NewDeviceScreen />;
+  if (keyStatus === 'pending' || keyStatus === 'reauth') return <NewDeviceScreen />;
 
   return children;
 };

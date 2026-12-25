@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket, subscribe } from '../services/socket';
-import { decryptFrom, encryptFor, noteExpiry } from '../crypto/sessionManager';
+import { decryptFrom, sealFor, noteExpiry } from '../crypto/sessionManager';
 
 // One-to-one voice and video over WebRTC. The offer and answer carry the DTLS
 // fingerprints that secure the media, so they travel through the same ratchet as
@@ -40,7 +40,8 @@ export const useCall = ({ onError }) => {
   report.current = onError;
 
   const signal = async (peerId, message) => {
-    const envelope = await encryptFor(peerId, JSON.stringify({ t: 'nexus.call', ...message }));
+    // Rings every device of theirs; your own others have nothing to do.
+    const envelope = await sealFor([peerId], JSON.stringify({ t: 'nexus.call', ...message }), { self: false });
     forget(envelope);
     return emit('call:signal', { to: peerId, payload: envelope });
   };

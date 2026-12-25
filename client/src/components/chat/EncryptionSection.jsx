@@ -10,21 +10,22 @@ import { syncPeerIdentity, safetyNumber, acceptNewIdentity } from '../../crypto/
  * Safety number and key-change warning for one contact. Comparing the number
  * with theirs (in person or on a call) proves no one is intercepting the chat.
  */
-export const EncryptionSection = ({ userId, identityKeyDh, name }) => {
+export const EncryptionSection = ({ userId, deviceKeys, name }) => {
+  const keys = (deviceKeys || []).join(',');
   const toast = useToast();
   const [groups, setGroups] = useState(null);
   const [changed, setChanged] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!identityKeyDh) return undefined;
+    if (!keys) return undefined;
     let cancelled = false;
     setGroups(null);
     setFailed(false);
     (async () => {
       try {
-        const sync = await syncPeerIdentity(String(userId), identityKeyDh);
-        const digits = await safetyNumber(identityKeyDh);
+        const sync = await syncPeerIdentity(String(userId), keys.split(','));
+        const digits = await safetyNumber(keys.split(','));
         if (cancelled) return;
         setChanged(sync.changed);
         setGroups(digits);
@@ -33,7 +34,7 @@ export const EncryptionSection = ({ userId, identityKeyDh, name }) => {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, identityKeyDh]);
+  }, [userId, keys]);
 
   const copy = async () => {
     try {
@@ -50,7 +51,7 @@ export const EncryptionSection = ({ userId, identityKeyDh, name }) => {
     toast.success(`${name}'s new key is now trusted`);
   };
 
-  if (!identityKeyDh) {
+  if (!keys) {
     return (
       <SettingGroup title="Encryption">
         <Row icon="lock_open" text={`${name} hasn't signed in since end-to-end encryption arrived. You can message them once they do.`} />
@@ -69,7 +70,7 @@ export const EncryptionSection = ({ userId, identityKeyDh, name }) => {
           <div className="min-w-0">
             <p className="text-body-md font-semibold text-content">{name}'s security code changed</p>
             <p className="text-body-sm text-content-secondary mt-0.5 text-pretty">
-              This usually means they signed in on a new device. Compare the number below with theirs
+              This usually means they added or changed a device. Compare the number below with theirs
               before sharing anything sensitive.
             </p>
             <Button size="sm" className="mt-sm" onClick={markVerified}>Mark as verified</Button>

@@ -1,40 +1,52 @@
 // Two devices talking through a fake key server, each with its own key store.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// The fake server stores what clients publish, exactly as base64 JSON.
-let server;
-let actingAs;
+// The fake server keeps a device list per user, as the real one does.
+let server; // userId -> [device]
+let actingAs; // the device now making requests, e.g. "bob" or "bob/phone"
+const userOf = (name) => name.split('/')[0];
 const resetServer = () => { server = new Map(); stores.clear(); };
+const listFor = (userId) => server.get(userId) || [];
+const mine = () => listFor(userOf(actingAs)).find(d => d.sid === actingAs);
+const deviceId = async (b64) => Array.from(
+  new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(atob(b64), c => c.charCodeAt(0)))),
+  b => b.toString(16).padStart(2, '0'),
+).join('').slice(0, 16);
+const notFound = () => Object.assign(new Error('not found'), {
+  response: { status: 404, data: { message: 'This person has not set up encryption yet' } },
+});
 
 vi.mock('../../services/keys', () => ({
+  sessionId: () => actingAs,
+  deviceLabel: () => 'Test device',
   keysAPI: {
     publishBundle: async (bundle) => {
-      server.set(actingAs, JSON.parse(JSON.stringify(bundle)));
-      return { data: {} };
+      const userId = userOf(actingAs);
+      const id = await deviceId(bundle.identityKeyDh);
+      const list = listFor(userId);
+      const existing = list.find(d => d.deviceId === id);
+      const approved = bundle.reset || existing?.approved || !list.some(d => d.approved);
+      const entry = { ...JSON.parse(JSON.stringify(bundle)), deviceId: id, sid: actingAs, approved };
+      server.set(userId, bundle.reset ? [entry] : [...list.filter(d => d.deviceId !== id), entry]);
+      return { data: { deviceId: id, approved } };
     },
-    addOneTimePreKeys: async (keys) => {
-      server.get(actingAs).oneTimePreKeys.push(...keys);
-      return { data: {} };
-    },
-    rotateSignedPreKey: async (spk) => {
-      server.get(actingAs).signedPreKey = JSON.parse(JSON.stringify(spk));
-      return { data: {} };
-    },
-    preKeyCount: async () => ({ data: { count: server.get(actingAs)?.oneTimePreKeys.length || 0 } }),
-    fetchBundle: async (userId) => {
-      const b = server.get(userId);
-      if (!b) {
-        const err = new Error('not found');
-        err.response = { status: 404, data: { message: 'This person has not set up encryption yet' } };
-        throw err;
-      }
+    addOneTimePreKeys: async (keys) => { mine().oneTimePreKeys.push(...keys); return { data: {} }; },
+    rotateSignedPreKey: async (spk) => { mine().signedPreKey = JSON.parse(JSON.stringify(spk)); return { data: {} }; },
+    preKeyCount: async () => ({ data: { count: mine()?.oneTimePreKeys.length || 0 } }),
+    myDevices: async () => ({
+      data: { devices: listFor(userOf(actingAs)).map(d => ({ ...d, current: d.sid === actingAs })) },
+    }),
+    peerDevices: async (userId) => ({ data: { devices: listFor(userId).filter(d => d.approved) } }),
+    fetchBundle: async (userId, id) => {
+      const d = listFor(userId).find(x => x.deviceId === id && x.approved);
+      if (!d) throw notFound();
       return {
         data: {
           bundle: {
-            identityKeyDh: b.identityKeyDh,
-            identityKeySig: b.identityKeySig,
-            signedPreKey: b.signedPreKey,
-            oneTimePreKey: b.oneTimePreKeys.shift() || null,
+            identityKeyDh: d.identityKeyDh,
+            identityKeySig: d.identityKeySig,
+            signedPreKey: d.signedPreKey,
+            oneTimePreKey: d.oneTimePreKeys.shift() || null,
           },
         },
       };
@@ -64,52 +76,110 @@ vi.mock('../store', () => {
     saveFlag: async (n) => { db().set(`flag:${n}`, true); },
     wipeAll: async () => { db().clear(); },
     allKeys: async () => [...db().keys()],
-    dumpAll: async () => Object.fromEntries([...db().entries()].map(([k, v]) => [k, clone(v)])),
-    restoreAll: async (entries) => {
-      db().clear();
-      for (const [k, v] of Object.entries(entries)) db().set(k, clone(v));
-    },
+    saveExpiry: async () => {},
+    purgeExpired: async () => {},
+    dumpHistory: async () => Object.fromEntries([...db().entries()].filter(([k]) => k.startsWith('plain:'))),
+    importHistory: async (entries) => { for (const [k, v] of Object.entries(entries)) db().set(k, v); },
   };
 });
 
 // Each device gets its own copy of the session manager (and its own store).
-const device = async (userId) => {
+const device = async (name) => {
   vi.resetModules();
   const sm = await import('../sessionManager');
-  const as = async (fn) => { actingAs = userId; return fn(); };
-  // Same path as sign-in: the server copy of the identity key is what it is.
-  await as(() => sm.bootstrap({ id: userId, identityKeyDh: server.get(userId)?.identityKeyDh ?? null }));
+  const as = async (fn) => { actingAs = name; return fn(); };
+  const userId = userOf(name);
+  const { status } = await as(() => sm.bootstrap({ id: userId }));
   return {
+    status,
     send: (to, text) => as(() => sm.encryptFor(to, text)),
-    read: (from, envelope) => as(() => sm.decryptFrom(from, envelope)),
+    read: (from, content) => as(() => sm.decryptFrom(from, content)),
+    boot: (options) => as(() => sm.bootstrap({ id: userId }, options)),
     sm,
     as,
   };
+};
+const keysOf = (userId) => listFor(userId).filter(d => d.approved).map(d => d.identityKeyDh);
+/** What the owner does on an already linked device. */
+const approveAll = (userId) => listFor(userId).forEach(d => { d.approved = true; });
+/** A further device for someone, approved and visible to the others at once. */
+const linked = async (name, ...others) => {
+  const added = await device(name);
+  approveAll(userOf(name));
+  for (const other of others) other.sm.invalidateDevices(userOf(name));
+  return added;
 };
 
 describe('session manager', () => {
   beforeEach(resetServer);
 
-  it('publishes keys as base64 the server accepts', async () => {
+  it('publishes keys as base64 the server accepts, with proof of possession', async () => {
     await device('alice');
-    const b = server.get('alice');
-    expect(typeof b.identityKeyDh).toBe('string');
+    const [b] = listFor('alice');
     expect(atob(b.identityKeyDh)).toHaveLength(32);
     expect(atob(b.signedPreKey.signature)).toHaveLength(64);
+    expect(atob(b.proof)).toHaveLength(64);
     expect(b.oneTimePreKeys.length).toBeGreaterThan(0);
     expect(JSON.stringify(b)).not.toMatch(/privateKey/);
+  });
+
+  it('delivers one message to every device of both people', async () => {
+    const alice = await device('alice');
+    const bob = await device('bob');
+    const phone = await linked('bob/phone', alice);
+    const laptop = await linked('alice/laptop', bob);
+
+    const hello = await alice.send('bob', 'hello');
+    expect(await bob.read('alice', hello)).toBe('hello');
+    expect(await phone.read('alice', hello)).toBe('hello');
+    expect(await laptop.read('alice', hello)).toBe('hello');
+
+    const reply = await phone.send('alice', 'from my phone');
+    for (const d of [alice, laptop, bob]) expect(await d.read('bob', reply)).toBe('from my phone');
+    // And the conversation keeps working in every direction.
+    const again = await laptop.send('bob', 'from my laptop');
+    for (const d of [bob, phone, alice]) expect(await d.read('alice', again)).toBe('from my laptop');
+  });
+
+  it('keeps a newly added device pending until approved, and says so', async () => {
+    const alice = await device('alice');
+    await device('bob');
+    const phone = await device('bob/phone');
+    expect(phone.status).toBe('pending');
+    const early = await alice.send('bob', 'before approval');
+    await expect(phone.read('alice', early)).rejects.toThrow('not sent to this device');
+
+    approveAll('bob');
+    expect((await phone.boot()).status).toBe('ready');
+  });
+
+  it('starts over with new keys once a device has been removed', async () => {
+    const bob = await device('bob');
+    await linked('bob/phone', bob);
+    const before = listFor('bob').find(d => d.sid === 'bob/phone').identityKeyDh;
+    server.set('bob', listFor('bob').filter(d => d.sid !== 'bob/phone'));
+    const phone = await device('bob/phone');
+    expect(phone.status).toBe('pending');
+    expect(listFor('bob').find(d => d.sid === 'bob/phone').identityKeyDh).not.toBe(before);
+  });
+
+  it('can drop every other device when they are all lost', async () => {
+    await device('bob');
+    const phone = await device('bob/phone');
+    expect((await phone.boot({ reset: true })).status).toBe('ready');
+    expect(listFor('bob')).toHaveLength(1);
   });
 
   it('rotates the signed prekey weekly and still opens first messages already in flight', async () => {
     const alice = await device('alice');
     const bob = await device('bob');
-    const before = server.get('bob').signedPreKey.keyId;
+    const before = listFor('bob')[0].signedPreKey.keyId;
 
     // Alice fetched Bob's old keys and wrote to him, then Bob rotated before reading.
     const inFlight = await alice.send('bob', 'sent before rotation');
     const week = 8 * 24 * 60 * 60 * 1000;
     expect(await bob.as(() => bob.sm.rotateSignedPreKeyIfDue(Date.now() + week))).toBe(true);
-    expect(server.get('bob').signedPreKey.keyId).not.toBe(before);
+    expect(listFor('bob')[0].signedPreKey.keyId).not.toBe(before);
     expect(await bob.read('alice', inFlight)).toBe('sent before rotation');
 
     // New conversations use the new key; a second call the same day does nothing.
@@ -128,45 +198,25 @@ describe('session manager', () => {
     expect(identity.oldSignedPreKeys).toHaveLength(1);
   });
 
-  it('asks before taking over an account whose keys live on another device', async () => {
-    await device('bob');
-    const serverKey = server.get('bob').identityKeyDh;
-
-    // A browser that has none of bob's keys.
-    stores.delete('bob');
-    vi.resetModules();
-    const sm = await import('../sessionManager');
-    actingAs = 'bob';
-    expect(await sm.bootstrap({ id: 'bob', identityKeyDh: serverKey })).toEqual({ status: 'takeover' });
-    expect(server.get('bob').identityKeyDh).toBe(serverKey); // nothing was published
-
-    expect(await sm.bootstrap({ id: 'bob', identityKeyDh: serverKey }, { takeOver: true })).toEqual({ status: 'ready' });
-    expect(server.get('bob').identityKeyDh).not.toBe(serverKey);
-  });
-
-  it('restores an account and its conversations on a new device from a backup', async () => {
+  it('brings history to a new device from a backup, without copying keys', async () => {
     const alice = await device('alice');
     const bob = await device('bob');
-    await bob.read('alice', await alice.send('bob', 'one'));
-    await alice.read('bob', await bob.send('alice', 'two'));
+    const one = await alice.send('bob', 'one');
+    await bob.read('alice', one);
     const file = await bob.as(() => bob.sm.createKeyBackup('correct horse battery'));
     expect(Object.keys(JSON.parse(file)).sort()).toEqual(['ct', 'format', 'iv', 'kdf', 'version']);
-    const keyBefore = server.get('bob').identityKeyDh;
 
-    // Bob loses the device, then opens the account on a new one.
-    await bob.as(() => bob.sm.wipe());
-    const bob2 = await device('bob');
-    await bob2.as(() => bob2.sm.restoreKeyBackup(file, 'correct horse battery'));
-    const { status } = await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: keyBefore }));
-    expect(status).toBe('ready');
-    expect(server.get('bob').identityKeyDh).toBe(keyBefore); // same identity: contacts see no warning
-
-    expect(await bob2.read('alice', await alice.send('bob', 'three'))).toBe('three');
-    expect(await alice.read('bob', await bob2.send('alice', 'four'))).toBe('four');
+    const phone = await linked('bob/phone', alice);
+    await expect(phone.read('alice', one)).rejects.toThrow();
+    await phone.as(() => phone.sm.restoreKeyBackup(file, 'correct horse battery'));
+    expect(await phone.read('alice', one)).toBe('one');
+    expect(listFor('bob')).toHaveLength(2);
   });
 
   it('rejects a backup with the wrong passphrase or from another account', async () => {
+    const alice = await device('alice');
     const bob = await device('bob');
+    await bob.read('alice', await alice.send('bob', 'one'));
     const file = await bob.as(() => bob.sm.createKeyBackup('correct horse battery'));
     const carol = await device('carol');
     await expect(carol.as(() => carol.sm.restoreKeyBackup(file, 'correct horse battery'))).rejects.toThrow('different account');
@@ -175,18 +225,18 @@ describe('session manager', () => {
     await expect(bob.as(() => bob.sm.createKeyBackup('short'))).rejects.toThrow('at least');
   });
 
-  it('reaches a contact\'s new device once their key change is noticed', async () => {
+  it('flags a contact\'s new device until the user accepts it', async () => {
     const alice = await device('alice');
     const bob = await device('bob');
-    await bob.read('alice', await alice.send('bob', 'one'));
-    await alice.read('bob', await bob.send('alice', 'two'));
+    await bob.read('alice', await alice.send('bob', 'hello'));
+    const check = () => alice.as(() => alice.sm.syncPeerIdentity('bob', keysOf('bob')));
+    expect((await check()).changed).toBe(false);
 
-    await bob.as(() => bob.sm.wipe());
-    const bob2 = await device('bob');
-    await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: server.get('bob').identityKeyDh }, { takeOver: true }));
-    await alice.as(() => alice.sm.syncPeerIdentity('bob', server.get('bob').identityKeyDh));
-
-    expect(await bob2.read('alice', await alice.send('bob', 'three'))).toBe('three');
+    await linked('bob/phone', alice);
+    expect((await check()).changed).toBe(true);
+    expect(await alice.as(() => alice.sm.identityChanged('bob'))).toBe(true);
+    await alice.as(() => alice.sm.acceptNewIdentity('bob'));
+    expect(await alice.as(() => alice.sm.identityChanged('bob'))).toBe(false);
   });
 
   it('carries a conversation both ways', async () => {
@@ -254,30 +304,11 @@ describe('session manager', () => {
     expect(await bob.read('alice', await alice.send('bob', 'still fine'))).toBe('still fine');
   });
 
-  it('flags a changed identity and starts a fresh session', async () => {
-    const alice = await device('alice');
-    const bob = await device('bob');
-    await bob.read('alice', await alice.send('bob', 'hello'));
-
-    // Bob reinstalls: new identity on the server.
-    const bob2 = await device('bob');
-    await bob2.as(() => bob2.sm.wipe());
-    await bob2.as(() => bob2.sm.bootstrap({ id: 'bob', identityKeyDh: server.get('bob').identityKeyDh }, { takeOver: true }));
-
-    const { changed } = await alice.as(() => alice.sm.syncPeerIdentity('bob', server.get('bob').identityKeyDh));
-    expect(changed).toBe(true);
-    expect(await alice.as(() => alice.sm.identityChanged('bob'))).toBe(true);
-
-    expect(await bob2.read('alice', await alice.send('bob', 'to new device'))).toBe('to new device');
-    await alice.as(() => alice.sm.acceptNewIdentity('bob'));
-    expect(await alice.as(() => alice.sm.identityChanged('bob'))).toBe(false);
-  });
-
   it('gives both sides the same safety number', async () => {
     const alice = await device('alice');
     const bob = await device('bob');
-    const a = await alice.as(() => alice.sm.safetyNumber(server.get('bob').identityKeyDh));
-    const b = await bob.as(() => bob.sm.safetyNumber(server.get('alice').identityKeyDh));
+    const a = await alice.as(() => alice.sm.safetyNumber(keysOf('bob')));
+    const b = await bob.as(() => bob.sm.safetyNumber(keysOf('alice')));
     expect(a).toEqual(b);
     expect(a).toHaveLength(12);
     a.forEach(g => expect(g).toMatch(/^\d{5}$/));

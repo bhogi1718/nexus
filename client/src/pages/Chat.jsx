@@ -14,6 +14,7 @@ import { InstallPrompt } from '../components/InstallPrompt';
 import { MessageContextMenu } from '../components/MessageContextMenu';
 import { ForwardModal } from '../components/ForwardModal';
 import { StatusModal } from '../components/chat/StatusModal';
+import { LinkRequestPrompt } from '../components/chat/LinkedDevices';
 import { NewGroupModal } from '../components/chat/NewGroupModal';
 import { GroupInfoModal } from '../components/chat/GroupInfoModal';
 import { EmptyState } from '../components/EmptyState';
@@ -328,6 +329,7 @@ export const Chat = () => {
   return (
     <div className="h-screen bg-bg flex flex-col overflow-hidden">
       <InstallPrompt />
+      <LinkRequestPrompt />
 
       <nav className="bg-surface/85 backdrop-blur-md border-b border-border flex-shrink-0">
         <div className="px-md lg:px-lg h-14 lg:h-16 flex justify-between items-center gap-sm">

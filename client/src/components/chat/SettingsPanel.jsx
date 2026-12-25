@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { authAPI } from '../../services/api';
-import { createKeyBackup } from '../../crypto/sessionManager';
+import { createKeyBackup, restoreKeyBackup } from '../../crypto/sessionManager';
 import { BackupError, MIN_PASSPHRASE_LENGTH } from '../../crypto/backup';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../context/ThemeContext';
@@ -16,6 +16,7 @@ import { TextField } from '../ui/TextField';
 import { Toggle } from '../ui/Toggle';
 import { WALLPAPERS } from '../../utils/wallpapers';
 import { LockSetting } from './LockSetting';
+import { LinkedDevices } from './LinkedDevices';
 
 const APP_VERSION = '1.1.0';
 const DEFAULT_ABOUT = "Hey there! I'm using Nexus";
@@ -35,7 +36,8 @@ const ABOUT_PRESETS = [
 const TITLES = {
   profile: 'Profile',
   privacy: 'Privacy',
-  backup: 'Key backup',
+  devices: 'Linked devices',
+  backup: 'Chat backup',
   chats: 'Chats',
   notifications: 'Notifications',
   help: 'Help',
@@ -80,7 +82,8 @@ export const SettingsPanel = ({ onClose }) => {
 
               <SettingGroup>
                 <SettingRow icon="lock" label="Privacy" description="Last seen, read receipts" onClick={() => setPage('privacy')} chevron />
-                <SettingRow icon="key" label="Key backup" description="Keep your chats if you change device" onClick={() => setPage('backup')} chevron />
+                <SettingRow icon="devices" label="Linked devices" description="Use Nexus on several devices" onClick={() => setPage('devices')} chevron />
+                <SettingRow icon="key" label="Chat backup" description="Move your history to another device" onClick={() => setPage('backup')} chevron />
                 <SettingRow icon="chat" label="Chats" description="Theme, enter to send" onClick={() => setPage('chats')} chevron />
                 <SettingRow icon="notifications" label="Notifications" description="Desktop alerts and previews" onClick={() => setPage('notifications')} chevron />
                 <SettingRow icon="help" label="Help" description="About Nexus, version" onClick={() => setPage('help')} chevron />
@@ -94,6 +97,7 @@ export const SettingsPanel = ({ onClose }) => {
 
           {page === 'profile' && <ProfilePage />}
           {page === 'privacy' && <PrivacyPage />}
+          {page === 'devices' && <LinkedDevices />}
           {page === 'backup' && <BackupPage />}
           {page === 'chats' && <ChatsPage />}
           {page === 'notifications' && <NotificationsPage />}
@@ -407,11 +411,13 @@ const BackupPage = () => {
 
   return (
     <>
-      <SettingGroup description="Nexus keeps your keys only in this browser, so logging in on another device or logging out would make your old messages unreadable. A backup lets you restore them.">
+      <SettingGroup description="A newly linked device only receives new messages, and logging out erases the history on this one. A backup file brings older messages back.">
         <SettingRow icon="lock" label="Encrypted in your browser" description="The file can only be opened with your passphrase. Nexus never sees the file or the passphrase." />
         <SettingRow icon="warning" label="If you forget the passphrase" description="Nobody can recover the backup, not even us." />
         <SettingRow icon="history" label="Back up again after chatting" description="A backup holds your chats as they were when you made it." />
       </SettingGroup>
+
+      <ImportBackup />
 
       <form className="space-y-sm" onSubmit={download}>
         <TextField
@@ -433,6 +439,53 @@ const BackupPage = () => {
         <Button type="submit" loading={busy} disabled={passphrase.length < MIN_PASSPHRASE_LENGTH}>Download encrypted backup</Button>
       </form>
     </>
+  );
+};
+
+/** Adds the messages from a backup file to this device. */
+const ImportBackup = () => {
+  const toast = useToast();
+  const [file, setFile] = useState(null);
+  const [passphrase, setPassphrase] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await restoreKeyBackup(await file.text(), passphrase);
+      toast.success('History imported');
+      // Chats already on screen were opened without it.
+      setTimeout(() => window.location.reload(), 800);
+    } catch (err) {
+      setError(err instanceof BackupError ? err.message : 'Could not read the backup');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="space-y-sm mb-lg" onSubmit={submit}>
+      <label className="block text-label-caps uppercase text-content-secondary">
+        Import from a backup file
+        <input
+          type="file"
+          accept=".json,application/json"
+          className="mt-1.5 block w-full text-body-sm normal-case text-content-secondary"
+          onChange={(e) => { setFile(e.target.files?.[0] || null); setError(''); }}
+        />
+      </label>
+      <TextField
+        label="Backup passphrase"
+        type="password"
+        autoComplete="off"
+        value={passphrase}
+        onChange={(e) => setPassphrase(e.target.value)}
+        error={error}
+      />
+      <Button type="submit" variant="ghost" loading={busy} disabled={!file || !passphrase}>Import history</Button>
+    </form>
   );
 };
 

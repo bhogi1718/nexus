@@ -18,8 +18,8 @@ export const sanitizeMessage = (content) => {
     return content;
   }
   // Encrypted envelopes are longer than the 5000-character plaintext limit, and
-  // a group message carries one per member.
-  const limit = content.startsWith('{"t":"nexus.group"') ? 400000 : 20000;
+  // a message carries one for every device of every recipient.
+  const limit = content.startsWith('{"t":"nexus.group"') ? 900000 : 20000;
   return sanitizeInput(content.trim()).slice(0, limit);
 };
 

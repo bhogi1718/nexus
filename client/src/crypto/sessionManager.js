@@ -1,8 +1,8 @@
 // The only crypto interface the app uses. It owns this device's identity, one
-// session per peer, the trust-on-first-use record for each peer's identity key,
-// and a cache of decrypted text (a message key is destroyed once used, so the
+// session per peer device, the trust-on-first-use record of each contact's
+// identity keys, and a cache of decrypted text (a message key is destroyed once used, so the
 // plaintext must be kept to show a message again).
-import { keysAPI } from '../services/keys';
+import { keysAPI, sessionId, deviceLabel } from '../services/keys';
 import { createIdentity, createSignedPreKey, initiateX3DH, respondX3DH } from './x3dh';
 import { initiatorState, responderState, ratchetEncrypt, ratchetDecrypt } from './doubleRatchet';
 import {
@@ -12,7 +12,8 @@ import {
   KIND_INITIAL,
   KIND_MESSAGE,
 } from './envelope';
-import { hmac, toHex, utf8, equalBytes, toBase64, fromBase64 } from './primitives';
+import { hmac, toHex, utf8, equalBytes, toBase64, fromBase64, sign } from './primitives';
+import { addressOf, encodeBundle, parseBundle, envelopesIn } from './groupMessage';
 import { createBackup, restoreBackup } from './backup';
 import {
   saveExpiry, purgeExpired,
@@ -46,12 +47,15 @@ const serial = (peerId, task) => {
   return next;
 };
 
-const sha256Hex = async (text) => toHex(new Uint8Array(await subtle.digest('SHA-256', utf8(text))));
+const digestHex = async (bytes) => toHex(new Uint8Array(await subtle.digest('SHA-256', bytes)));
+const sha256Hex = (text) => digestHex(utf8(text));
 const sameKey = (a, b) => Boolean(a && b && equalBytes(a, b));
+/** A device is named after its identity key (the server derives the same id). */
+const deviceIdOf = async (identityKeyDh) => (await digestHex(identityKeyDh)).slice(0, 16);
 
 // --- wire format for keys (the API speaks base64) -------------------------------
 
-const encodeBundle = (bundle) => ({
+const encodeKeys = (bundle) => ({
   identityKeyDh: toBase64(bundle.identityKeyDh),
   identityKeySig: toBase64(bundle.identityKeySig),
   signedPreKey: {
@@ -93,17 +97,6 @@ export const bindUser = async (userId) => {
   }
 };
 
-const publish = async (identity) => {
-  await keysAPI.publishBundle(encodeBundle({
-    identityKeyDh: identity.identityDh.publicKey,
-    identityKeySig: identity.identitySig.publicKey,
-    signedPreKey: identity.signedPreKey,
-    oneTimePreKeys: identity.oneTimePreKeys,
-  }));
-  identity.published = true;
-  await saveIdentity(identity);
-};
-
 /**
  * This device's identity, created on first use and kept only in this browser.
  * Publishing is separate (see `bootstrap`).
@@ -132,45 +125,80 @@ export const ensureIdentity = () => {
   return identityPromise;
 };
 
-/** This device's public identity key, for safety numbers. */
-export const myIdentityKey = async () => (await ensureIdentity()).identityDh.publicKey;
+const myDeviceId = async () => deviceIdOf((await ensureIdentity()).identityDh.publicKey);
+
+const publish = async (identity, { reset = false, oneTimePreKeys } = {}) => {
+  const proof = sign(utf8(`nexus-device|${sessionId()}`), identity.identitySig.privateKey);
+  const { data } = await keysAPI.publishBundle({
+    ...encodeKeys({
+      identityKeyDh: identity.identityDh.publicKey,
+      identityKeySig: identity.identitySig.publicKey,
+      signedPreKey: identity.signedPreKey,
+      oneTimePreKeys: oneTimePreKeys || identity.oneTimePreKeys,
+    }),
+    proof: toBase64(proof),
+    label: deviceLabel(),
+    ...(reset && { reset: true }),
+  });
+  identity.published = true;
+  await saveIdentity(identity);
+  return data;
+};
 
 /**
- * Runs once the account is known (sign-in or page load). Creates this device's
- * identity if needed, and publishes it when the server advertises a different key
- * (first use, or the account was last used from another browser). Keys are saved
- * locally before they are published, so the server never advertises keys this
- * device lacks.
+ * Runs once the account is known (sign-in or page load) and says whether this
+ * device can take part: 'ready', 'pending' (another device has to approve it) or
+ * 'reauth' (a new email code is needed to ask). Keys are saved locally before
+ * they are published, so the server never advertises keys this device lacks.
  */
-export const bootstrap = async (user, { takeOver = false } = {}) => {
+export const bootstrap = async (user, { reset = false } = {}) => {
   await bindUser(user.id);
-  // The server already has keys for this account and this browser doesn't hold
-  // them: publishing new ones would silently cut off the other device (and warn
-  // every contact), so the person has to choose first. Local check only, no network.
-  if (user.identityKeyDh && !takeOver) {
-    const existing = await loadIdentity();
-    if (!existing || toBase64(existing.identityDh.publicKey) !== user.identityKeyDh) return { status: 'takeover' };
+  const { data } = await keysAPI.myDevices();
+  let identity = await ensureIdentity();
+  const id = await myDeviceId();
+  let mine = data.devices.find(d => d.deviceId === id);
+
+  // Removed from the account since it was last here: its keys are dead.
+  if (!mine && identity.published && !reset) {
+    await wipeAll();
+    identityPromise = null;
+    identity = await ensureIdentity();
   }
-  const identity = await ensureIdentity();
-  const local = toBase64(identity.identityDh.publicKey);
-  if (user.identityKeyDh !== local) await publish(identity);
+
+  let approved = mine?.approved;
+  if (reset || !mine?.current) {
+    // Signing in again on a known device: offer new one-time keys, since some of
+    // the old ones may already have been handed out.
+    let oneTimePreKeys;
+    if (mine) {
+      oneTimePreKeys = createIdentity(REFILL_BATCH).oneTimePreKeys;
+      identity.oneTimePreKeys = [...identity.oneTimePreKeys, ...oneTimePreKeys];
+      await saveIdentity(identity);
+    }
+    try {
+      approved = (await publish(identity, { reset, oneTimePreKeys })).approved;
+    } catch (err) {
+      if (!reset && err.response?.data?.code === 'REAUTH_REQUIRED') return { status: 'reauth' };
+      throw err;
+    }
+    deviceCache.clear();
+  }
+  if (!approved) return { status: 'pending', deviceId: await myDeviceId() };
   await rotateSignedPreKeyIfDue();
   await replenishPreKeys();
   return { status: 'ready' };
 };
 
-/** Encrypted backup file (JSON text) of this device's keys and history. */
+/** Encrypted backup file (JSON text) of the chat history on this device. */
 export const createKeyBackup = async (passphrase) => {
   await ensureIdentity();
   return createBackup(passphrase, currentUserId);
 };
 
-/** Loads a backup made for this account, replacing whatever this device holds. */
+/** Adds the history from a backup made for this account. */
 export const restoreKeyBackup = async (text, passphrase) => {
   if (!currentUserId) throw new Error('No signed-in user');
   await restoreBackup(text, passphrase, currentUserId);
-  identityPromise = null;
-  queues.clear();
 };
 
 // Signal rotates the signed prekey about weekly. The old private half is kept for
@@ -221,50 +249,85 @@ export const wipe = async () => {
   identityPromise = null;
   currentUserId = null;
   queues.clear();
+  deviceCache.clear();
   await wipeAll();
 };
 
-// --- trust on first use ---------------------------------------------------------
+// --- devices --------------------------------------------------------------------
 
-const pinIdentity = async (peerId, identityKeyDh) => {
-  const pin = await loadPin(peerId);
+const DEVICE_TTL_MS = 30000;
+const deviceCache = new Map();
+
+/** Forgets what we know of someone's devices, so it is fetched again. */
+export const invalidateDevices = (userId) => (userId ? deviceCache.delete(String(userId)) : deviceCache.clear());
+
+/** The approved devices of a user (yourself included). */
+const devicesFor = async (userId) => {
+  const hit = deviceCache.get(userId);
+  if (hit && Date.now() - hit.at < DEVICE_TTL_MS) return hit.list;
+  let devices = [];
+  try {
+    const { data } = userId === currentUserId
+      ? await keysAPI.myDevices()
+      : await keysAPI.peerDevices(userId);
+    devices = data.devices.filter(d => d.approved !== false);
+  } catch (err) {
+    if (err.response?.status !== 404) throw err;
+  }
+  const list = devices.map(d => ({ deviceId: d.deviceId, identityKeyDh: fromBase64(d.identityKeyDh) }));
+  deviceCache.set(userId, { at: Date.now(), list });
+  return list;
+};
+
+// --- trust on first use ---------------------------------------------------------
+// One record per contact, holding the identity keys of the devices we trust.
+
+const loadTrust = async (userId) => {
+  const pin = await loadPin(userId);
+  // Records from before multi-device held a single key.
+  if (pin?.identityKeyDh) return { keys: [toBase64(pin.identityKeyDh)], latest: [], changed: pin.changed };
+  return pin;
+};
+
+/** Records the keys a contact now has; flags any we haven't trusted before. */
+const notePeerKeys = async (userId, keys) => {
+  if (userId === currentUserId || !keys.length) return false;
+  const pin = await loadTrust(userId);
   if (!pin) {
-    await savePin(peerId, { identityKeyDh, changed: false });
+    await savePin(userId, { keys, latest: keys, changed: false });
     return false;
   }
-  if (sameKey(pin.identityKeyDh, identityKeyDh)) return pin.changed;
-  await savePin(peerId, { ...pin, changed: true, newIdentityKeyDh: identityKeyDh });
-  return true;
+  const changed = pin.changed || keys.some(k => !pin.keys.includes(k));
+  await savePin(userId, { keys: pin.keys, latest: [...new Set([...(pin.latest || []), ...keys])], changed });
+  return changed;
+};
+
+/** Checks a contact's advertised identity keys against the ones we trust. */
+export const syncPeerIdentity = (userId, deviceKeys) => serial(`trust:${userId}`, async () => {
+  invalidateDevices(userId);
+  return { changed: await notePeerKeys(String(userId), deviceKeys || []) };
+});
+
+/** Whether a contact has a device we haven't accepted yet. */
+export const identityChanged = async (userId) => Boolean((await loadTrust(userId))?.changed);
+
+/** The user has checked the new safety number: trust these devices from now on. */
+export const acceptNewIdentity = async (userId) => {
+  const pin = await loadTrust(userId);
+  if (!pin?.changed) return;
+  await savePin(userId, { keys: pin.latest, latest: pin.latest, changed: false });
 };
 
 /**
- * Compares a peer's currently advertised identity key with the one we have a
- * session for. A difference means they moved to a new device (or someone is
- * impersonating them): the old session is dropped and the change is flagged.
+ * 60-digit code (12 groups of 5), identical for both people, for out-of-band
+ * comparison. It covers every device on both sides.
  */
-export const syncPeerIdentity = (peerId, identityKeyDhBase64) => serial(peerId, async () => {
-  if (!identityKeyDhBase64) return { changed: false };
-  const advertised = fromBase64(identityKeyDhBase64);
-  const session = await loadSession(peerId);
-  if (session && !sameKey(session.peerIdentityKeyDh, advertised)) await deleteSession(peerId);
-  return { changed: await pinIdentity(peerId, advertised) };
-});
-
-/** Whether a peer's identity key changed since it was first seen and not yet accepted. */
-export const identityChanged = async (peerId) => Boolean((await loadPin(peerId))?.changed);
-
-/** The user has checked the new safety number: trust the new key from now on. */
-export const acceptNewIdentity = async (peerId) => {
-  const pin = await loadPin(peerId);
-  if (!pin?.changed) return;
-  await savePin(peerId, { identityKeyDh: pin.newIdentityKeyDh, changed: false });
-};
-
-/** 60-digit code (12 groups of 5), identical on both devices, for out-of-band comparison. */
-export const safetyNumber = async (theirIdentityKeyDhBase64) => {
-  const mine = toHex(await myIdentityKey());
-  const theirs = toHex(fromBase64(theirIdentityKeyDhBase64));
-  const [a, b] = [mine, theirs].sort();
+export const safetyNumber = async (theirDeviceKeys) => {
+  invalidateDevices(currentUserId);
+  const side = (keys) => keys.map(toHex).sort().join(',');
+  const own = (await devicesFor(currentUserId)).map(d => d.identityKeyDh);
+  const mine = side(own.length ? own : [(await ensureIdentity()).identityDh.publicKey]);
+  const [a, b] = [mine, side(theirDeviceKeys.map(fromBase64))].sort();
   const digest = new Uint8Array(await subtle.digest('SHA-512', utf8(`nexus-safety|${a}|${b}`)));
   // Each group is a 40-bit chunk reduced mod 100000, as Signal does.
   return Array.from({ length: 12 }, (_, i) => {
@@ -275,11 +338,23 @@ export const safetyNumber = async (theirIdentityKeyDhBase64) => {
 
 // --- sessions -------------------------------------------------------------------
 
-const establishSession = async (peerId) => {
+/** The session with one device. Sessions from before multi-device were kept per user. */
+const sessionWith = async (userId, deviceId) => {
+  const address = addressOf(userId, deviceId);
+  const session = await loadSession(address);
+  if (session) return session;
+  const old = await loadSession(userId);
+  if (!old || await deviceIdOf(old.peerIdentityKeyDh) !== deviceId) return undefined;
+  await saveSession(address, old);
+  await deleteSession(userId);
+  return old;
+};
+
+const establishSession = async (userId, deviceId) => {
   const identity = await ensureIdentity();
   let response;
   try {
-    response = await keysAPI.fetchBundle(peerId);
+    response = await keysAPI.fetchBundle(userId, deviceId);
   } catch (err) {
     if (err.response?.status === 404) {
       throw new EncryptionUnavailableError(
@@ -289,10 +364,11 @@ const establishSession = async (peerId) => {
     throw err;
   }
   const bundle = decodePeerBundle(response.data.bundle);
+  if (await deviceIdOf(bundle.identityKeyDh) !== deviceId) throw new Error('The server sent keys for another device');
   const initial = await initiateX3DH(identity, bundle);
   const state = await initiatorState(initial.sharedSecret, bundle.signedPreKey.publicKey);
 
-  await pinIdentity(peerId, bundle.identityKeyDh);
+  await notePeerKeys(userId, [toBase64(bundle.identityKeyDh)]);
   const session = {
     state,
     role: 'initiator',
@@ -305,17 +381,17 @@ const establishSession = async (peerId) => {
     },
     peerIdentityKeyDh: bundle.identityKeyDh,
   };
-  await saveSession(peerId, session);
+  await saveSession(addressOf(userId, deviceId), session);
   return session;
 };
 
 /**
- * Encrypts text for a peer. Until the peer has replied, every message carries the
+ * Encrypts text for one device. Until it has replied, every message carries the
  * X3DH header so whichever one arrives first can open the session.
  */
-export const encryptFor = (peerId, plaintext) => serial(peerId, async () => {
-  let session = await loadSession(peerId);
-  if (!session) session = await establishSession(peerId);
+const encryptForDevice = (userId, deviceId, plaintext) => serial(addressOf(userId, deviceId), async () => {
+  let session = await sessionWith(userId, deviceId);
+  if (!session) session = await establishSession(userId, deviceId);
 
   const { next, header, nonce, ciphertext, authKey } = await ratchetEncrypt(session.state, utf8(plaintext));
   const kind = session.confirmed ? KIND_MESSAGE : KIND_INITIAL;
@@ -323,18 +399,53 @@ export const encryptFor = (peerId, plaintext) => serial(peerId, async () => {
   const tag = await hmac(authKey, authenticatedPart(parts));
   const envelope = encodeEnvelope({ ...parts, tag });
 
-  await saveSession(peerId, { ...session, state: next });
+  await saveSession(addressOf(userId, deviceId), { ...session, state: next });
   // Our own copy can never be decrypted again (the message key is gone), so keep it.
   await savePlaintext(await sha256Hex(envelope), plaintext);
   return envelope;
 });
 
-/** Notes that the cached text of this envelope must not outlive `expiresAt`. */
-export const noteExpiry = async (envelopeText, expiresAt) => saveExpiry(await sha256Hex(envelopeText), expiresAt);
+/**
+ * Encrypts text for every device of the given users and, unless `self` is off,
+ * for your own other devices. Returns the message content to send.
+ */
+export const sealFor = async (userIds, plaintext, { self = true } = {}) => {
+  await ensureIdentity();
+  const me = await myDeviceId();
+  const others = [...new Set(userIds.map(String))].filter(id => id !== currentUserId);
+
+  const sealTo = async (userId, devices) => {
+    const results = await Promise.allSettled(devices.map(d => encryptForDevice(userId, d.deviceId, plaintext)));
+    // A device with no usable keys is skipped; anything else is a real failure.
+    const broken = results.find(r => r.status === 'rejected' && !(r.reason instanceof EncryptionUnavailableError));
+    if (broken) throw broken.reason;
+    return results.flatMap((r, i) => (r.status === 'fulfilled' ? [[addressOf(userId, devices[i].deviceId), r.value]] : []));
+  };
+
+  const theirs = (await Promise.all(others.map(async id => sealTo(id, await devicesFor(id))))).flat();
+  if (!theirs.length) throw new EncryptionUnavailableError('This person has not set up encryption yet');
+  const own = self
+    ? await sealTo(currentUserId, (await devicesFor(currentUserId)).filter(d => d.deviceId !== me))
+    : [];
+  return encodeBundle(me, Object.fromEntries([...theirs, ...own]));
+};
+
+export const encryptFor = (userId, plaintext) => sealFor([userId], plaintext);
+
+/** Notes that the cached text of this message must not outlive `expiresAt`. */
+export const noteExpiry = async (content, expiresAt) => {
+  for (const envelope of envelopesIn(content)) await saveExpiry(await sha256Hex(envelope), expiresAt);
+};
 export const purgeExpiredText = () => purgeExpired();
 
-/** Plaintext for an envelope this device already opened or sent, if any. */
-export const cachedPlaintext = async (envelopeText) => loadPlaintext(await sha256Hex(envelopeText));
+/** Plaintext of a message this device already opened or sent (or imported). */
+export const cachedPlaintext = async (content) => {
+  for (const envelope of envelopesIn(content)) {
+    const text = await loadPlaintext(await sha256Hex(envelope));
+    if (text !== undefined) return text;
+  }
+  return undefined;
+};
 
 const acceptInitial = async (parsed) => {
   const identity = await ensureIdentity();
@@ -389,22 +500,26 @@ const incomingWinsTie = async (session, parsed) => {
 };
 
 /**
- * Decrypts a message *from* a peer. Throws if this device can't open it (sent to
- * another device, tampered with, or keys already consumed); no state changes then.
+ * Opens one envelope from one device. Throws if this device can't (sent to
+ * another, tampered with, or keys already consumed); no state changes then.
  */
-export const decryptFrom = (peerId, envelopeText) => serial(peerId, async () => {
+const decryptFromDevice = (userId, deviceId, envelopeText, parsed) => serial(addressOf(userId, deviceId), async () => {
   const digest = await sha256Hex(envelopeText);
   const cached = await loadPlaintext(digest);
   if (cached !== undefined) return cached;
 
-  const parsed = decodeEnvelope(envelopeText);
-  if (!parsed) throw new Error('Not an encrypted message');
-
-  let session = await loadSession(peerId);
+  const address = addressOf(userId, deviceId);
+  let session = await sessionWith(userId, deviceId);
   let pending = null;
   let alternateId = null; // set when this message belongs to a side session
 
   if (parsed.kind === KIND_INITIAL) {
+    if (await deviceIdOf(parsed.initial.identityKeyDh) !== deviceId) throw new Error('Sender device does not match');
+    // Only a device still linked to this account may speak as it.
+    if (!session && userId === currentUserId && !(await devicesFor(userId)).some(d => d.deviceId === deviceId)) {
+      invalidateDevices(userId);
+      if (!(await devicesFor(userId)).some(d => d.deviceId === deviceId)) throw new Error('Unknown device');
+    }
     const ephemeral = toHex(parsed.initial.ephemeralPublicKey);
     // The same first message arrives repeatedly until we reply; it belongs to the
     // session it already opened.
@@ -429,7 +544,7 @@ export const decryptFrom = (peerId, envelopeText) => serial(peerId, async () => 
       }
     }
   }
-  if (!session) throw new Error('No session with this person yet');
+  if (!session) throw new Error('No session with this device yet');
 
   const current = alternateId ? session.alternates[alternateId] : session.state;
   const { plaintext, state } = await ratchetDecrypt(current, {
@@ -443,16 +558,51 @@ export const decryptFrom = (peerId, envelopeText) => serial(peerId, async () => 
 
   if (pending) {
     await pending.commit();
-    await pinIdentity(peerId, parsed.initial.identityKeyDh);
+    await notePeerKeys(userId, [toBase64(parsed.initial.identityKeyDh)]);
   }
   if (alternateId) {
     const alternates = { ...session.alternates, [alternateId]: state };
     const ids = Object.keys(alternates);
     for (const id of ids.slice(0, Math.max(0, ids.length - MAX_ALTERNATES))) delete alternates[id];
-    await saveSession(peerId, { ...session, alternates });
+    await saveSession(address, { ...session, alternates });
   } else {
-    await saveSession(peerId, { ...session, state, confirmed: true });
+    await saveSession(address, { ...session, state, confirmed: true });
   }
   await savePlaintext(digest, text);
   return text;
 });
+
+/** A single envelope, as sent before multi-device: the sending device isn't named. */
+const decryptUnaddressed = async (userId, envelopeText) => {
+  const parsed = decodeEnvelope(envelopeText);
+  if (!parsed) throw new Error('Not an encrypted message');
+  if (parsed.kind === KIND_INITIAL) {
+    return decryptFromDevice(userId, await deviceIdOf(parsed.initial.identityKeyDh), envelopeText, parsed);
+  }
+  let failure = new Error('No session with this person yet');
+  for (const device of await devicesFor(userId)) {
+    try {
+      return await decryptFromDevice(userId, device.deviceId, envelopeText, parsed);
+    } catch (err) {
+      failure = err;
+    }
+  }
+  throw failure;
+};
+
+/** The text of a message from `userId`, who may be you on another device. */
+export const decryptFrom = async (userId, content) => {
+  const cached = await cachedPlaintext(content);
+  if (cached !== undefined) return cached;
+
+  const bundle = parseBundle(content);
+  if (!bundle) return decryptUnaddressed(String(userId), content);
+  await ensureIdentity();
+  // Group messages from before multi-device were addressed by user only.
+  const envelope = bundle.to[addressOf(currentUserId, await myDeviceId())] || (!bundle.from && bundle.to[currentUserId]);
+  if (!envelope) throw new Error('This message was not sent to this device');
+  if (!bundle.from) return decryptUnaddressed(String(userId), envelope);
+  const parsed = decodeEnvelope(envelope);
+  if (!parsed) throw new Error('Not an encrypted message');
+  return decryptFromDevice(String(userId), bundle.from, envelope, parsed);
+};

@@ -20,9 +20,9 @@ describe('backup records and disappearing messages', () => {
     await store.savePlaintext('soon', 'still here');
     await store.saveExpiry('soon', new Date(Date.now() + 60000).toISOString());
 
-    const entries = await store.dumpAll();
+    const entries = await store.dumpHistory();
     expect(entries['plain:gone']).toBeUndefined();
-    await store.restoreAll(entries);
+    await store.importHistory(entries);
 
     await store.purgeExpired(Date.now() + 120000);
     expect(await store.loadPlaintext('soon')).toBeUndefined();
