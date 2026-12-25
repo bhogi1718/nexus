@@ -71,8 +71,6 @@ export const wipeAll = async () => {
 
 export const allKeys = () => keys(db);
 
-const SECRET_NAME = /^(identity|session:.+|plain:.+)$/;
-const PLAIN_NAME = /^(pin:.+|flag:.+|expiry:.+)$/;
 
 /** The chat history on this device, decrypted, for building a backup. Keys and
  * sessions stay here: every device has its own. */
